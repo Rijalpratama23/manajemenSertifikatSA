@@ -1,6 +1,10 @@
-@props(['label', 'value', 'detail', 'tone' => 'teal'])
+@props(['label', 'value', 'detail', 'tone' => 'teal', 'href' => null])
 
-<article class="stat-card">
+@if ($href)
+    <a class="stat-card stat-card-link" href="{{ $href }}">
+@else
+    <article class="stat-card">
+@endif
     <div class="stat-card-heading">
         <span class="stat-icon stat-icon-{{ $tone }}" aria-hidden="true">
             {{ $icon ?? '' }}
@@ -9,4 +13,8 @@
     </div>
     <p class="stat-value">{{ number_format($value, 0, ',', '.') }}</p>
     <p class="stat-detail stat-detail-{{ $tone }}">{{ $detail }}</p>
-</article>
+@if ($href)
+    </a>
+@else
+    </article>
+@endif

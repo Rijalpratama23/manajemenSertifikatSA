@@ -41,7 +41,6 @@ return [
                 ['key' => 'level', 'label' => 'Level kursus', 'placeholder' => 'Contoh: Basic 3', 'required' => true],
                 ['key' => 'kota_terbit', 'label' => 'Kota penerbitan', 'placeholder' => 'Contoh: Sukabumi', 'required' => true],
                 ['key' => 'penyelenggara', 'label' => 'Penyelenggara kursus (opsional)', 'placeholder' => 'Nama lembaga atau instruktur', 'required' => false],
-                ['key' => 'durasi', 'label' => 'Durasi kursus', 'placeholder' => 'Contoh: 20 jam', 'required' => true, 'column' => 'durasi'],
                 ['key' => 'nilai', 'label' => 'Nilai', 'placeholder' => 'Contoh: 92', 'required' => false, 'column' => 'nilai'],
             ],
         ],

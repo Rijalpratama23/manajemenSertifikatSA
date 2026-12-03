@@ -18,6 +18,7 @@
             method="PUT"
             submit-label="Simpan"
             :modal="true"
+            :edit-mode="true"
             id-prefix="edit-"
         />
     </div>

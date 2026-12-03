@@ -39,6 +39,7 @@ class DashboardController extends Controller
                     'detail' => 'jenis aktif untuk terbitan',
                     'tone' => 'orange',
                     'icon' => 'document',
+                    'href' => route('certificate-types.index', ['status' => 'active']),
                 ],
                 [
                     'label' => 'Template Aktif',
@@ -46,6 +47,7 @@ class DashboardController extends Controller
                     'detail' => 'template siap digunakan',
                     'tone' => 'teal',
                     'icon' => 'template',
+                    'href' => route('certificate-templates.index', ['status' => 'active']),
                 ],
                 [
                     'label' => 'Sertifikat Terbit',
@@ -55,6 +57,7 @@ class DashboardController extends Controller
                     'detail' => 'sertifikat pada periode ini',
                     'tone' => 'orange',
                     'icon' => 'print',
+                    'href' => route('certificate-archive.index'),
                 ],
             ],
             'summary' => [

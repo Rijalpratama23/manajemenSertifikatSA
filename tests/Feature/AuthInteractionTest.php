@@ -67,4 +67,20 @@ class AuthInteractionTest extends TestCase
                 'message' => 'Anda berhasil keluar dari akun.',
             ]);
     }
+
+    public function test_dashboard_statistic_cards_link_to_their_related_pages(): void
+    {
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-dashboard-cards',
+            'password_hash' => 'password',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('dashboard'))
+            ->assertOk()
+            ->assertSee('href="'.route('certificate-types.index', ['status' => 'active']).'"', false)
+            ->assertSee('href="'.route('certificate-templates.index', ['status' => 'active']).'"', false)
+            ->assertSee('href="'.route('certificate-archive.index').'"', false);
+    }
 }

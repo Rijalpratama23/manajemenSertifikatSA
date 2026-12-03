@@ -8,7 +8,7 @@
             <strong class="issuance-preview-title" data-preview-position="judul">SERTIFIKAT</strong>
             <span class="issuance-preview-given" data-preview-position="diberikan">diberikan kepada</span>
             <strong class="issuance-preview-participant" data-preview-position="nama" data-preview-participant>Nama Peserta</strong>
-            <span class="issuance-preview-participant-details" data-preview-participant-details hidden></span>
+            <span class="issuance-preview-participant-details" data-preview-position="identitas" data-preview-participant-details hidden></span>
             <span class="issuance-preview-description" data-preview-position="deskripsi">
                 <span data-preview-description>Deskripsi sertifikat</span>
                 <b data-preview-type>Jenis Sertifikat</b>
@@ -17,14 +17,14 @@
                 <span data-preview-period></span>
                 <span data-preview-duration></span>
             </span>
-            <span class="issuance-preview-score">
+            <span class="issuance-preview-score" data-preview-score-container>
                 <span data-preview-score></span>
                 <span data-preview-support></span>
             </span>
-            <span class="issuance-preview-number" data-preview-position="nomor">Nomor: dibuat otomatis saat terbit</span>
+            <span class="issuance-preview-number" data-preview-position="nomor">Nomor: isi nomor sertifikat</span>
             <span class="issuance-preview-qr" data-preview-position="qr" aria-label="QR Code dibuat saat sertifikat diterbitkan"></span>
             <span class="issuance-preview-photo" aria-label="Area foto 3 x 4 ditempel peserta">3×4</span>
         </div>
     </div>
-    <p class="certificate-issuance-preview-caption">Pratinjau memakai desain dan posisi dari template aktif. Nomor dan QR code asli dibuat saat sertifikat diterbitkan.</p>
+    <p class="certificate-issuance-preview-caption">Pratinjau memakai desain, posisi, dan nomor yang diinput. QR code asli dibuat saat sertifikat diterbitkan.</p>
 </section>

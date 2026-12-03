@@ -67,7 +67,7 @@ Setiap jenis memiliki kode singkat (dipakai pada nomor sertifikat) dan template 
 | F-03 | Kelola jenis sertifikat                                                                                                                                                 | Admin               | Tersedia                                |
 | F-04 | Kelola template sertifikat per jenis                                                                                                                                    | Admin               | Tersedia                                |
 | F-05 | Terbitkan sertifikat (pilih peserta, jenis, periode; isi nilai, predikat, durasi)                                                                                       | Admin               | Tersedia                                |
-| F-06 | Nomor sertifikat otomatis dan unik (urutan per jenis dan per tahun)                                                                                                     | Sistem              | Tersedia                                |
+| F-06 | Nomor sertifikat ditentukan admin dan harus unik; nomor batch berurutan                                                                                                   | Admin               | Tersedia                                |
 | F-07 | Pembuatan PDF otomatis dengan QR code verifikasi                                                                                                                        | Sistem              | Tersedia                                |
 | F-08 | Cari, lihat, dan unduh seluruh sertifikat                                                                                                                               | Admin               | Tersedia                                |
 | F-09 | ~~Cari sertifikat oleh peserta~~                                                                                                                                        | -                   | Dihapus                                 |
@@ -136,7 +136,7 @@ Nama tabel dan kolom mengikuti ERD (bukan konvensi plural Laravel).
 | `peserta_jenis_sertifikat` | Hubungan peserta dengan jenis sertifikat sebelum sertifikat diterbitkan                                       |
 | `template_sertifikat` | Template tiap jenis (berkas desain, konfigurasi posisi)                                                       |
 | `sertifikat`          | Nomor, `token_publik`, `kode_verifikasi`, periode, nilai, predikat, status (`aktif`/`dibatalkan`), lokasi PDF |
-| `nomor_urut`          | Pencatat urutan nomor per jenis per tahun (unik `id_jenis` + `tahun`)                                         |
+| `nomor_urut`          | Tabel legacy dari penomoran otomatis; nomor penerbitan kini dimasukkan admin                                 |
 
 Relasi utama: peserta ↔ jenis sertifikat melalui `peserta_jenis_sertifikat`, peserta → sertifikat, jenis → template, jenis → sertifikat, template → sertifikat, admin → sertifikat.
 

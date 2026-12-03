@@ -42,6 +42,7 @@
                     :value="$statistic['value']"
                     :detail="$statistic['detail']"
                     :tone="$statistic['tone']"
+                    :href="$statistic['href']"
                 >
                     <x-slot:icon>
                         @if ($statistic['icon'] === 'document')

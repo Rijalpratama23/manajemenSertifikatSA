@@ -59,6 +59,9 @@ class VerifikasiSertifikatController extends Controller
 
     private function filename(Sertifikat $sertifikat): string
     {
-        return str_replace(['/', '\\'], '-', $sertifikat->nomor_sertifikat).'.pdf';
+        $filename = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->nomor_sertifikat);
+        $filename = trim($filename ?: '', '.-');
+
+        return ($filename !== '' ? $filename : 'sertifikat').'.pdf';
     }
 }

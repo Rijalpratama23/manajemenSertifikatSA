@@ -908,6 +908,7 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
         judul: { x: 50, y: 17, size: 30 },
         diberikan: { x: 50, y: 31, size: 13 },
         nama: { x: 50, y: 40, size: 25 },
+        identitas: { x: 50, y: 47, size: 11 },
         nomor: { x: 22, y: 86, size: 11 },
         deskripsi: { x: 50, y: 58, size: 15 },
         tanggal: { x: 50, y: 76, size: 13 },
@@ -1271,6 +1272,7 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
                 judul: previewCanvas.querySelector('.preview-sample-title'),
                 diberikan: previewCanvas.querySelector('.preview-sample-given'),
                 nama: previewCanvas.querySelector('.preview-sample-recipient'),
+                identitas: previewCanvas.querySelector('.preview-sample-identity'),
                 nomor: previewCanvas.querySelector('.preview-sample-number'),
                 deskripsi: previewCanvas.querySelector('.preview-sample-description'),
                 tanggal: previewCanvas.querySelector('.preview-sample-date'),
@@ -1442,6 +1444,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
     const confirmType = issuanceConfirmation?.querySelector('[data-issuance-confirm-type]');
     const confirmPeriod = issuanceConfirmation?.querySelector('[data-issuance-confirm-period]');
     const confirmTemplate = issuanceConfirmation?.querySelector('[data-issuance-confirm-template]');
+    const confirmNumber = issuanceConfirmation?.querySelector('[data-issuance-confirm-number]');
     const confirmCancel = issuanceConfirmation?.querySelector('[data-issuance-confirm-cancel]');
     const confirmSubmit = issuanceConfirmation?.querySelector('[data-issuance-confirm-submit]');
     let confirmedIssuance = false;
@@ -1452,6 +1455,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         && confirmType instanceof HTMLElement
         && confirmPeriod instanceof HTMLElement
         && confirmTemplate instanceof HTMLElement
+        && confirmNumber instanceof HTMLElement
         && confirmCancel instanceof HTMLButtonElement
         && confirmSubmit instanceof HTMLButtonElement
     ) {
@@ -1474,6 +1478,10 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
                 : '';
             const selectedParticipants = certificateIssuanceForm.querySelectorAll('[data-issuance-participant-row] input:checked');
             const participantNames = Array.from(selectedParticipants, (checkbox) => checkbox.dataset.participantName);
+            const numberInput = certificateIssuanceForm.querySelector('[data-issuance-number]');
+            const numbers = numberInput instanceof HTMLInputElement
+                ? getCertificateNumberSeries(numberInput.value.trim(), participantNames.length)
+                : null;
 
             confirmParticipant.textContent = participantNames.length
                 ? `${participantNames.length} peserta: ${participantNames.join(', ')}`
@@ -1484,6 +1492,11 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
                 : '-';
             confirmPeriod.textContent = period || '-';
             confirmTemplate.textContent = getTemplateName() || '-';
+            confirmNumber.textContent = numbers === null
+                ? 'Periksa format nomor awal'
+                : numbers.length > 1
+                    ? `${numbers[0]} s.d. ${numbers[numbers.length - 1]} (${numbers.length} nomor)`
+                    : numbers[0] ?? '-';
             issuanceConfirmation.showModal();
             confirmCancel.focus();
         });
@@ -1526,6 +1539,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
     const certificatePreview = certificateIssuanceForm.querySelector('[data-issuance-certificate]');
     const namePreview = certificateIssuanceForm.querySelector('[data-preview-participant]');
     const participantDetailsPreview = certificateIssuanceForm.querySelector('[data-preview-participant-details]');
+    const scoreContainer = certificateIssuanceForm.querySelector('[data-preview-score-container]');
     const typePreview = certificateIssuanceForm.querySelector('[data-preview-type]');
     const periodPreview = certificateIssuanceForm.querySelector('[data-preview-period]');
     const durationPreview = certificateIssuanceForm.querySelector('[data-preview-duration]');
@@ -1537,10 +1551,19 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
     const descriptionLabel = certificateIssuanceForm.querySelector('[data-issuance-description-label]');
     const descriptionPreview = certificateIssuanceForm.querySelector('[data-preview-description]');
     const supportPreview = certificateIssuanceForm.querySelector('[data-preview-support]');
+    const certificateNumberInput = certificateIssuanceForm.querySelector('[data-issuance-number]');
+    const certificateNumberLabel = certificateIssuanceForm.querySelector('[data-issuance-number-label]');
+    const certificateNumberHint = certificateIssuanceForm.querySelector('[data-issuance-number-hint]');
+    const certificateNumberPreview = certificateIssuanceForm.querySelector('[data-issuance-number-preview]');
+    const certificateNumberSummary = certificateIssuanceForm.querySelector('[data-issuance-number-summary]');
+    const certificateNumberList = certificateIssuanceForm.querySelector('[data-issuance-number-list]');
+    const certificateNumberItems = certificateIssuanceForm.querySelector('[data-issuance-number-items]');
+    const certificateNumberOnPreview = certificateIssuanceForm.querySelector('.issuance-preview-number');
     const issuancePositionDefaults = {
         judul: { x: 50, y: 17, size: 30 },
         diberikan: { x: 50, y: 31, size: 13 },
         nama: { x: 50, y: 40, size: 25 },
+        identitas: { x: 50, y: 47, size: 11 },
         nomor: { x: 22, y: 86, size: 11 },
         deskripsi: { x: 50, y: 58, size: 15 },
         tanggal: { x: 50, y: 76, size: 13 },
@@ -1550,9 +1573,98 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         judul: (90 / 297) * 100,
         diberikan: (50 / 297) * 100,
         nama: (160 / 297) * 100,
+        identitas: (180 / 297) * 100,
         nomor: (80 / 297) * 100,
         deskripsi: (180 / 297) * 100,
         tanggal: (180 / 297) * 100,
+    };
+    const incrementNumberSuffix = (suffix, increment) => {
+        const digits = suffix.split('').map(Number);
+        let carry = increment;
+        for (let index = digits.length - 1; index >= 0 && carry > 0; index -= 1) {
+            const value = digits[index] + (carry % 10);
+            digits[index] = value % 10;
+            carry = Math.floor(carry / 10) + Math.floor(value / 10);
+        }
+
+        return `${carry > 0 ? carry : ''}${digits.join('')}`.padStart(suffix.length, '0');
+    };
+    const getCertificateNumberSeries = (startingNumber, count) => {
+        if (!startingNumber || count < 1) {
+            return [];
+        }
+        if (count === 1) {
+            return [startingNumber];
+        }
+
+        const match = startingNumber.match(/^(.*?)(\d+)$/);
+        if (!match) {
+            return null;
+        }
+
+        return Array.from(
+            { length: count },
+            (_, index) => `${match[1]}${incrementNumberSuffix(match[2], index)}`,
+        );
+    };
+    const updateCertificateNumberPreview = () => {
+        if (
+            !(certificateNumberInput instanceof HTMLInputElement)
+            || !(certificateNumberPreview instanceof HTMLElement)
+            || !(certificateNumberSummary instanceof HTMLElement)
+            || !(certificateNumberList instanceof HTMLDetailsElement)
+            || !(certificateNumberItems instanceof HTMLOListElement)
+        ) {
+            return;
+        }
+
+        const selectedParticipants = Array.from(
+            certificateIssuanceForm.querySelectorAll('[data-issuance-participant-row] input:checked'),
+        );
+        const count = selectedParticipants.length;
+        const startingNumber = certificateNumberInput.value.trim();
+        const numbers = getCertificateNumberSeries(startingNumber, count);
+        const requiresSequenceSuffix = count > 1 && Boolean(startingNumber);
+        certificateNumberInput.setCustomValidity(
+            requiresSequenceSuffix && numbers === null
+                ? 'Untuk beberapa peserta, nomor awal harus diakhiri angka.'
+                : '',
+        );
+
+        if (certificateNumberLabel instanceof HTMLElement) {
+            certificateNumberLabel.textContent = count > 1 ? 'Nomor awal batch' : 'Nomor sertifikat';
+        }
+        if (certificateNumberHint instanceof HTMLElement) {
+            certificateNumberHint.textContent = count > 1
+                ? 'Angka terakhir akan dinaikkan berurutan sesuai jumlah peserta yang dipilih.'
+                : 'Masukkan nomor lengkap yang akan diterbitkan.';
+        }
+
+        certificateNumberPreview.hidden = !startingNumber || count === 0;
+        certificateNumberItems.replaceChildren();
+        certificateNumberList.hidden = count < 2 || numbers === null;
+        if (!startingNumber || count === 0) {
+            certificateNumberSummary.textContent = '';
+            return;
+        }
+        if (numbers === null) {
+            certificateNumberSummary.textContent = 'Untuk batch, nomor awal harus diakhiri angka.';
+            return;
+        }
+
+        certificateNumberSummary.textContent = count > 1
+            ? `${count} nomor: ${numbers[0]} s.d. ${numbers[numbers.length - 1]}`
+            : `Nomor sertifikat: ${numbers[0]}`;
+        if (count > 1) {
+            numbers.forEach((number, index) => {
+                const item = document.createElement('li');
+                const participantName = selectedParticipants[index] instanceof HTMLInputElement
+                    ? selectedParticipants[index].dataset.participantName
+                    : '';
+                item.textContent = participantName ? `${participantName}: ${number}` : number;
+                certificateNumberItems.append(item);
+            });
+        }
     };
     const formatIssuanceDate = (value) => {
         if (!value) {
@@ -1768,6 +1880,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         namePreview.textContent = checked.length > 1
             ? `${checked.length} peserta dipilih`
             : checked[0] ?? 'Nama Peserta';
+        updateCertificateNumberPreview();
 
         if (participantDetailsPreview instanceof HTMLElement) {
             const participant = selectedParticipants[0];
@@ -1789,7 +1902,9 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
                     `Nomor Induk: ${nis || '—'}`,
                 ].filter(Boolean).join('  ')
                 : '';
-            participantDetailsPreview.hidden = !isCourse || selectedParticipants.length !== 1;
+            participantDetailsPreview.hidden = !isCourse
+                || selectedParticipants.length !== 1
+                || participantDetailsPreview.dataset.positionVisible === 'false';
         }
     };
 
@@ -1872,6 +1987,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         const templateUrl = option?.dataset.templateUrl ?? '';
         const isCourseCertificate = option?.dataset.courseParticipants === 'true';
         const savedPositions = JSON.parse(option?.dataset.templatePositions ?? '{}');
+        updateCertificateNumberPreview();
         const getPositionValue = (value, fallback) => {
             const parsed = Number(value);
             return value !== null && value !== '' && Number.isFinite(parsed) ? parsed : fallback;
@@ -1892,6 +2008,20 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         certificatePreview.style.backgroundImage = templateUrl
             ? `url("${templateUrl}")`
             : 'none';
+        const startingCertificateNumber = certificateNumberInput instanceof HTMLInputElement
+            ? certificateNumberInput.value.trim()
+            : '';
+        const numberSeries = getCertificateNumberSeries(
+            startingCertificateNumber,
+            participantsList instanceof HTMLFieldSetElement
+                ? participantsList.querySelectorAll('[data-issuance-participant-row] input:checked').length
+                : 0,
+        );
+        if (certificateNumberOnPreview instanceof HTMLElement) {
+            certificateNumberOnPreview.textContent = numberSeries?.[0]
+                ? `Nomor: ${numberSeries[0]}`
+                : 'Nomor: isi nomor sertifikat';
+        }
         const previewScale = certificatePreview.getBoundingClientRect().width / 841.89;
         certificatePreview.querySelectorAll('[data-preview-position]').forEach((element) => {
             if (!(element instanceof HTMLElement)) {
@@ -1908,7 +2038,11 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             const x = getPositionValue(position.x, defaults.x);
             const y = getPositionValue(position.y, defaults.y);
             const size = getPositionValue(position.size, defaults.size);
-            element.hidden = position.visible === false;
+            element.hidden = position.visible === false
+                || (key === 'identitas' && !isCourseCertificate);
+            if (key === 'identitas') {
+                element.dataset.positionVisible = String(position.visible !== false);
+            }
             element.style.left = `${x}%`;
             element.style.top = `${y}%`;
             element.style.fontSize = `${size * previewScale}px`;
@@ -1926,9 +2060,6 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         certificatePreview.classList.toggle('is-course', isCourseCertificate);
         if (typePreview instanceof HTMLElement) {
             typePreview.hidden = isCourseCertificate;
-        }
-        if (participantDetailsPreview instanceof HTMLElement) {
-            participantDetailsPreview.style.fontSize = `${11 * previewScale}px`;
         }
         const supportValue = (key) => {
             const input = activeFields?.querySelector(`[data-support-key="${key}"]`);
@@ -1981,6 +2112,9 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             scorePreview.textContent = [score ? `Nilai ${score}` : '', predicate]
                 .filter(Boolean)
                 .join(' · ');
+        }
+        if (scoreContainer instanceof HTMLElement) {
+            scoreContainer.hidden = isCourseCertificate;
         }
         if (supportPreview instanceof HTMLElement) {
             const extraValues = isCourseCertificate
@@ -2104,6 +2238,10 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         input?.addEventListener('input', updatePreview);
         input?.addEventListener('change', updatePreview);
     });
+    if (certificateNumberInput instanceof HTMLInputElement) {
+        certificateNumberInput.addEventListener('input', updatePreview);
+        certificateNumberInput.addEventListener('change', updatePreview);
+    }
     certificateIssuanceForm.querySelectorAll('[data-support-input]').forEach((input) => {
         input.addEventListener('input', updatePreview);
         input.addEventListener('change', updatePreview);

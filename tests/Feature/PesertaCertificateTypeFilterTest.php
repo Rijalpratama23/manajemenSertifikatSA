@@ -152,6 +152,7 @@ class PesertaCertificateTypeFilterTest extends TestCase
             ->assertSee('Siswa Kursus Baru')
             ->assertSee('Data lahir belum diisi (opsional)')
             ->assertSee('Tahun ajaran')
+            ->assertDontSee('Durasi kursus')
             ->assertSee('data-course-participants="true"', false);
 
         $participant = Peserta::query()->where('nis', 202400001)->firstOrFail();
@@ -162,6 +163,7 @@ class PesertaCertificateTypeFilterTest extends TestCase
             'id_peserta' => [$participant->id_peserta],
             'id_jenis' => $courseType->id_jenis,
             'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'KURSUS/2026/0042',
             'tanggal_terbit' => '2026-11-25',
             'periode_mulai' => '2026-11-01',
             'periode_selesai' => '2026-11-25',
@@ -171,12 +173,12 @@ class PesertaCertificateTypeFilterTest extends TestCase
                 'prestasi' => 'Baik',
                 'level' => 'Basic 3',
                 'kota_terbit' => 'Sukabumi',
-                'durasi' => '24 pertemuan',
             ],
             'deskripsi' => '',
         ])->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
 
         $certificate = Sertifikat::query()->firstOrFail();
+        $this->assertNull($certificate->durasi);
         $this->assertDatabaseHas('sertifikat', [
             'id_peserta' => $participant->id_peserta,
             'id_jenis' => $courseType->id_jenis,
@@ -192,6 +194,10 @@ class PesertaCertificateTypeFilterTest extends TestCase
         ])->render();
         $this->assertStringNotContainsString('Tempat, Tgl. Lahir:', $pdfHtml);
         $this->assertStringContainsString('Nomor Induk: 202400001', $pdfHtml);
+        $this->assertStringContainsString(
+            'top: 98.70mm; left: 148.50mm; width: 180mm; margin-left: -90mm; margin-top: -0.5em; font-size: 11pt;',
+            $pdfHtml,
+        );
         $this->assertStringContainsString('Sukabumi, 25 November 2026', $pdfHtml);
         $this->assertStringContainsString('Area foto 3 x 4', $pdfHtml);
         $this->assertStringContainsString('left: 74.25mm; top: 161.70mm', $pdfHtml);
@@ -209,6 +215,31 @@ class PesertaCertificateTypeFilterTest extends TestCase
             'Tempat, Tgl. Lahir: Sukabumi, 14 Juni 2008',
             $pdfWithBirthDetails,
         );
+
+        $template->update([
+            'konfigurasi_posisi' => [
+                'identitas' => ['x' => 55, 'y' => 52, 'size' => 12],
+            ],
+        ]);
+        $configuredIdentityHtml = view('certificates.pdf', [
+            'sertifikat' => $certificate->fresh()->load(['peserta', 'jenis', 'template']),
+            'background' => 'data:image/png;base64,',
+            'qrCode' => 'data:image/png;base64,',
+        ])->render();
+        $this->assertStringContainsString(
+            'top: 109.20mm; left: 163.35mm; width: 180mm; margin-left: -90mm; margin-top: -0.5em; font-size: 12pt;',
+            $configuredIdentityHtml,
+        );
+
+        $template->update([
+            'konfigurasi_posisi' => ['identitas' => ['visible' => false]],
+        ]);
+        $hiddenIdentityHtml = view('certificates.pdf', [
+            'sertifikat' => $certificate->fresh()->load(['peserta', 'jenis', 'template']),
+            'background' => 'data:image/png;base64,',
+            'qrCode' => 'data:image/png;base64,',
+        ])->render();
+        $this->assertStringNotContainsString('Nomor Induk: 202400001', $hiddenIdentityHtml);
 
         Schema::dropIfExists('kursus');
     }
