@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Jobs\GenerateCertificatePdf;
 use App\Models\JenisSertifikat;
-use App\Models\NomorUrut;
 use App\Models\Peserta;
 use App\Models\Sertifikat;
 use App\Models\TemplateSertifikat;
@@ -13,7 +12,6 @@ use App\Services\CertificateZipService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -162,6 +160,7 @@ class SertifikatController extends Controller
                     ->where('id_jenis', $typeId)
                     ->where('aktif', true),
             ],
+            'nomor_sertifikat' => ['required', 'string', 'max:50'],
             'tanggal_terbit' => ['required', 'date'],
             'periode_mulai' => ['required', 'date'],
             'periode_selesai' => ['required', 'date', 'after_or_equal:periode_mulai'],
@@ -179,6 +178,50 @@ class SertifikatController extends Controller
                 ],
             ]);
         }
+        $validator->after(function ($validator) use ($request) {
+            $participants = $request->input('id_peserta', []);
+            if (! is_array($participants) || count($participants) <= 1) {
+                return;
+            }
+
+            $number = trim((string) $request->input('nomor_sertifikat', ''));
+            if ($number === '') {
+                return;
+            }
+            if (! preg_match('/^(.*?)(\d+)$/D', $number, $matches)) {
+                $validator->errors()->add(
+                    'nomor_sertifikat',
+                    'Nomor awal untuk penerbitan beberapa peserta harus diakhiri angka.',
+                );
+
+                return;
+            }
+
+            $numericSuffix = ltrim($matches[2], '0') ?: '0';
+            $startNumber = filter_var($numericSuffix, FILTER_VALIDATE_INT);
+            $lastIncrement = count($participants) - 1;
+            if ($startNumber === false || $startNumber > PHP_INT_MAX - $lastIncrement) {
+                $validator->errors()->add(
+                    'nomor_sertifikat',
+                    'Rentang nomor batch terlalu besar untuk dibuat berurutan.',
+                );
+
+                return;
+            }
+
+            $lastSuffix = str_pad(
+                (string) ($startNumber + $lastIncrement),
+                strlen($matches[2]),
+                '0',
+                STR_PAD_LEFT,
+            );
+            if (strlen($matches[1].$lastSuffix) > 50) {
+                $validator->errors()->add(
+                    'nomor_sertifikat',
+                    'Nomor sertifikat batch melebihi 50 karakter.',
+                );
+            }
+        });
         if ($validator->fails()) {
             return redirect()->route('certificate-issues.create')
                 ->withErrors($validator)
@@ -207,7 +250,11 @@ class SertifikatController extends Controller
                 $support['level'],
             );
         }
-        $certificateIds = DB::transaction(function () use ($validated, $supportValues, $legacyValues) {
+        $certificateNumbers = $this->certificateNumberSeries(
+            trim($validated['nomor_sertifikat']),
+            count($validated['id_peserta']),
+        );
+        $certificateIds = DB::transaction(function () use ($validated, $supportValues, $legacyValues, $certificateNumbers) {
             $jenis = JenisSertifikat::query()
                 ->whereKey($validated['id_jenis'])
                 ->where('aktif', true)
@@ -252,28 +299,16 @@ class SertifikatController extends Controller
                 ]);
             }
 
-            $issueDate = Carbon::parse($validated['tanggal_terbit']);
-            $year = (int) $issueDate->format('Y');
+            if (Sertifikat::query()->whereIn('nomor_sertifikat', $certificateNumbers)->exists()) {
+                throw ValidationException::withMessages([
+                    'nomor_sertifikat' => 'Salah satu nomor sertifikat sudah pernah digunakan. Gunakan nomor lain.',
+                ]);
+            }
 
-            DB::table('nomor_urut')->insertOrIgnore([
-                'id_jenis' => $validated['id_jenis'],
-                'tahun' => $year,
-                'nomor_terakhir' => 0,
-            ]);
-
-            $sequence = NomorUrut::query()
-                ->where('id_jenis', $validated['id_jenis'])
-                ->where('tahun', $year)
-                ->lockForUpdate()
-                ->firstOrFail();
             $issued = [];
-            foreach ($validated['id_peserta'] as $participantId) {
-                $nextNumber = $sequence->nomor_terakhir + 1;
-                $sequence->update(['nomor_terakhir' => $nextNumber]);
-                $number = sprintf('%s/%d/%04d', $jenis->kode, $year, $nextNumber);
-
+            foreach ($validated['id_peserta'] as $index => $participantId) {
                 $certificate = Sertifikat::query()->create([
-                    'nomor_sertifikat' => $number,
+                    'nomor_sertifikat' => $certificateNumbers[$index],
                     'token_publik' => bin2hex(random_bytes(32)),
                     'kode_verifikasi' => strtoupper(bin2hex(random_bytes(6))),
                     'id_peserta' => $participantId,
@@ -309,13 +344,39 @@ class SertifikatController extends Controller
                 : count($certificateIds).' sertifikat berhasil diterbitkan.');
     }
 
+    private function certificateNumberSeries(string $startingNumber, int $count): array
+    {
+        if ($count === 1) {
+            return [$startingNumber];
+        }
+
+        if (! preg_match('/^(.*?)(\d+)$/D', $startingNumber, $matches)) {
+            throw ValidationException::withMessages([
+                'nomor_sertifikat' => 'Nomor awal untuk penerbitan beberapa peserta harus diakhiri angka.',
+            ]);
+        }
+        $prefix = $matches[1];
+        $suffix = $matches[2];
+        $start = (int) (ltrim($suffix, '0') ?: '0');
+
+        return array_map(
+            fn (int $offset): string => $prefix.str_pad(
+                (string) ($start + $offset),
+                strlen($suffix),
+                '0',
+                STR_PAD_LEFT,
+            ),
+            range(0, $count - 1),
+        );
+    }
+
     public function download(Sertifikat $sertifikat)
     {
         abort_unless($sertifikat->berkas_pdf, 404);
         $disk = Storage::disk('local');
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
-        $filename = str_replace(['/', '\\'], '-', $sertifikat->nomor_sertifikat).'.pdf';
+        $filename = $this->certificateFilename($sertifikat);
 
         return $disk->download($sertifikat->berkas_pdf, $filename);
     }
@@ -326,12 +387,20 @@ class SertifikatController extends Controller
         $disk = Storage::disk('local');
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
-        $filename = str_replace(['/', '\\'], '-', $sertifikat->nomor_sertifikat).'.pdf';
+        $filename = $this->certificateFilename($sertifikat);
 
         return response()->file($disk->path($sertifikat->berkas_pdf), [
             'Content-Type' => 'application/pdf',
             'Content-Disposition' => 'inline; filename="'.$filename.'"',
         ]);
+    }
+
+    private function certificateFilename(Sertifikat $sertifikat): string
+    {
+        $filename = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->nomor_sertifikat);
+        $filename = trim($filename ?: '', '.-');
+
+        return ($filename !== '' ? $filename : 'sertifikat').'.pdf';
     }
 
     private function issuanceFieldsFor(JenisSertifikat $jenis): array

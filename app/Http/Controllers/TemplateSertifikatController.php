@@ -298,6 +298,9 @@ class TemplateSertifikatController extends Controller
             'posisi.nama.x' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.nama.y' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.nama.size' => ['nullable', 'numeric', 'between:6,60'],
+            'posisi.identitas.x' => ['nullable', 'numeric', 'between:0,100'],
+            'posisi.identitas.y' => ['nullable', 'numeric', 'between:0,100'],
+            'posisi.identitas.size' => ['nullable', 'numeric', 'between:6,40'],
             'posisi.nomor.x' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.nomor.y' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.nomor.size' => ['nullable', 'numeric', 'between:6,40'],
@@ -331,6 +334,7 @@ class TemplateSertifikatController extends Controller
     {
         return [
             'nama' => ['x' => 50, 'y' => 40, 'size' => 25, 'visible' => true],
+            'identitas' => ['x' => 50, 'y' => 47, 'size' => 11, 'visible' => true],
             'nomor' => ['x' => 22, 'y' => 86, 'size' => 11, 'visible' => true],
             'deskripsi' => ['x' => 50, 'y' => 58, 'size' => 15, 'visible' => true],
             'tanggal' => ['x' => 50, 'y' => 76, 'size' => 13, 'visible' => true],
@@ -391,6 +395,7 @@ class TemplateSertifikatController extends Controller
             'judul' => ['label' => 'Judul Sertifikat', 'color' => 'teal'],
             'diberikan' => ['label' => 'Diberikan Kepada', 'color' => 'cyan'],
             'nama' => ['label' => 'Nama Peserta', 'color' => 'gold'],
+            'identitas' => ['label' => 'Identitas Peserta', 'color' => 'green'],
             'nomor' => ['label' => 'Nomor Sertifikat', 'color' => 'green'],
             'deskripsi' => ['label' => 'Deskripsi', 'color' => 'blue'],
             'tanggal' => ['label' => 'Tanggal / Periode', 'color' => 'purple'],

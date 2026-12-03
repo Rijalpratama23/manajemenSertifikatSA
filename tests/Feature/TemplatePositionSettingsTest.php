@@ -39,6 +39,7 @@ class TemplatePositionSettingsTest extends TestCase
             ->get(route('certificate-templates.edit', $template))
             ->assertOk()
             ->assertSee('type="text" inputmode="decimal"', false)
+            ->assertSee('posisi[identitas][x]', false)
             ->assertSee('Periode 1 Nov 2026 – 23 Nov 2026')
             ->assertDontSee('Direktur Sukarobot Academy')
             ->assertDontSee('preview-sample-organization', false)
@@ -55,6 +56,12 @@ class TemplatePositionSettingsTest extends TestCase
                     'size' => '31',
                     'visible' => '1',
                 ],
+                'identitas' => [
+                    'x' => '54,5',
+                    'y' => '51,2',
+                    'size' => '12',
+                    'visible' => '0',
+                ],
                 'diberikan' => ['visible' => '0'],
             ],
         ])->assertRedirect(route('certificate-templates.index'));
@@ -62,6 +69,9 @@ class TemplatePositionSettingsTest extends TestCase
         $position = $template->fresh()->konfigurasi_posisi;
         $this->assertSame(50.3, $position['judul']['x']);
         $this->assertSame(44.7, $position['judul']['y']);
+        $this->assertSame(54.5, $position['identitas']['x']);
+        $this->assertSame(51.2, $position['identitas']['y']);
+        $this->assertFalse($position['identitas']['visible']);
         $this->assertSame(62.5, $position['diberikan']['x']);
         $this->assertSame(35.25, $position['diberikan']['y']);
         $this->assertFalse($position['diberikan']['visible']);

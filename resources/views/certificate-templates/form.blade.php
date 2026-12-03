@@ -171,6 +171,7 @@
                                         @case('judul') SERTIFIKAT @break
                                         @case('diberikan') diberikan kepada @break
                                         @case('nama') Nama Peserta @break
+                                        @case('identitas') Nomor Induk: 202600001 @break
                                         @case('nomor') Nomor: SA/2026/0001 @break
                                         @case('deskripsi') Telah menyelesaikan program pelatihan dengan baik @break
                                         @case('tanggal') Periode 1 Nov 2026 – 23 Nov 2026 @break
@@ -232,6 +233,7 @@
                 <span class="preview-sample-title">SERTIFIKAT</span>
                 <span class="preview-sample-given">diberikan kepada</span>
                 <span class="preview-sample-recipient">Nama Peserta</span>
+                <span class="preview-sample-identity">Nomor Induk: 202600001</span>
                 <span class="preview-sample-description">Telah menyelesaikan program pelatihan dengan baik</span>
                 <span class="preview-sample-date">Periode 1 Nov 2026 – 23 Nov 2026</span>
                 <span class="preview-sample-qr">QR</span>

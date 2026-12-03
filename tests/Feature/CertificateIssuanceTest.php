@@ -55,6 +55,8 @@ class CertificateIssuanceTest extends TestCase
             ->assertOk()
             ->assertSee('Terbitkan Sertifikat')
             ->assertSee('Doni Prasetyo')
+            ->assertSee('name="nomor_sertifikat"', false)
+            ->assertSee('Nomor sertifikat')
             ->assertSee('Cari nama atau NIS peserta')
             ->assertSee('data-issuance-participant-search', false)
             ->assertSee('data-issuance-participant-suggestions', false)
@@ -67,6 +69,7 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => $participant->id_peserta,
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'MAGANG/2026/0123',
             'tanggal_terbit' => '2026-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',
@@ -80,7 +83,7 @@ class CertificateIssuanceTest extends TestCase
 
         $response->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
         $certificate = Sertifikat::query()->firstOrFail();
-        $this->assertSame('MAGANG/2026/0001', $certificate->nomor_sertifikat);
+        $this->assertSame('MAGANG/2026/0123', $certificate->nomor_sertifikat);
         $this->assertSame($admin->id_admin, $certificate->id_admin);
         $this->assertSame($template->id_template, $certificate->id_template);
         $this->assertSame('Software Developer', $certificate->data_pendukung['posisi']);
@@ -107,7 +110,7 @@ class CertificateIssuanceTest extends TestCase
         $this->get(route('certificate-issues.preview', $certificate))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf')
-            ->assertHeader('content-disposition', 'inline; filename="MAGANG-2026-0001.pdf"');
+            ->assertHeader('content-disposition', 'inline; filename="MAGANG-2026-0123.pdf"');
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.download', $certificate))
@@ -125,16 +128,84 @@ class CertificateIssuanceTest extends TestCase
         $this->get(route('certificates.verify.pdf', $certificate->token_publik))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf')
-            ->assertHeader('content-disposition', 'inline; filename="MAGANG-2026-0001.pdf"');
+            ->assertHeader('content-disposition', 'inline; filename="MAGANG-2026-0123.pdf"');
 
         $this->get(route('certificates.verify.download', $certificate->token_publik))
             ->assertOk()
-            ->assertDownload('MAGANG-2026-0001.pdf');
+            ->assertDownload('MAGANG-2026-0123.pdf');
     }
 
     public function test_issue_page_requires_an_authenticated_admin(): void
     {
         $this->get(route('certificate-issues.create'))->assertRedirect(route('login'));
+    }
+
+    public function test_manual_certificate_numbers_are_required_unique_and_batch_numbers_need_a_numeric_suffix(): void
+    {
+        Queue::fake();
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-manual-number-test',
+            'password_hash' => 'password',
+        ]);
+        $participants = collect(['Peserta Satu', 'Peserta Dua'])->map(
+            fn ($name) => Peserta::query()->create(['nama' => $name]),
+        );
+        $type = JenisSertifikat::query()->create([
+            'kode' => 'MAGANG',
+            'nama_jenis' => 'Magang',
+            'aktif' => true,
+        ]);
+        $template = TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Magang',
+            'berkas_desain' => 'certificate-templates/background.png',
+            'aktif' => true,
+        ]);
+        $request = [
+            'id_jenis' => $type->id_jenis,
+            'id_template' => $template->id_template,
+            'tanggal_terbit' => '2026-10-28',
+            'periode_mulai' => '2026-09-01',
+            'periode_selesai' => '2026-11-30',
+            'data_pendukung' => [
+                'instansi' => 'PT Sukarobot',
+                'posisi' => 'Software Developer',
+                'durasi' => '3 bulan',
+            ],
+            'deskripsi' => 'Telah menyelesaikan program magang.',
+        ];
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), [
+                ...$request,
+                'id_peserta' => [$participants[0]->id_peserta],
+            ])
+            ->assertSessionHasErrors('nomor_sertifikat');
+        $this->assertDatabaseCount('sertifikat', 0);
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), [
+                ...$request,
+                'id_peserta' => $participants->pluck('id_peserta')->all(),
+                'nomor_sertifikat' => 'MAGANG/2026/START',
+            ])
+            ->assertSessionHasErrors('nomor_sertifikat');
+        $this->assertDatabaseCount('sertifikat', 0);
+
+        $this->post(route('certificate-issues.store'), [
+            ...$request,
+            'id_peserta' => $participants[0]->id_peserta,
+            'nomor_sertifikat' => 'MAGANG/2026/0001',
+        ])->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
+
+        $this->post(route('certificate-issues.store'), [
+            ...$request,
+            'id_peserta' => $participants[1]->id_peserta,
+            'nomor_sertifikat' => 'MAGANG/2026/0001',
+        ])->assertSessionHasErrors('nomor_sertifikat');
+
+        $this->assertDatabaseCount('sertifikat', 1);
     }
 
     public function test_pdf_generation_completes_immediately_when_certificate_queue_uses_sync(): void
@@ -170,6 +241,7 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => $participant->id_peserta,
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'MAGANG/2026/0042',
             'tanggal_terbit' => '2026-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',
@@ -316,6 +388,7 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => $participant->id_peserta,
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'MAGANG/2026/0043',
             'tanggal_terbit' => '2026-10-28',
             'periode_mulai' => '2026-11-30',
             'periode_selesai' => '2026-09-01',
@@ -329,7 +402,6 @@ class CertificateIssuanceTest extends TestCase
 
         $response->assertSessionHasErrors('periode_selesai');
         $this->assertDatabaseCount('sertifikat', 0);
-        $this->assertDatabaseCount('nomor_urut', 0);
     }
 
     public function test_admin_can_issue_certificates_to_multiple_selected_participants(): void
@@ -371,6 +443,7 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => $participants->pluck('id_peserta')->all(),
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'MAGANG/2026/0100',
             'tanggal_terbit' => '2026-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',
@@ -385,8 +458,9 @@ class CertificateIssuanceTest extends TestCase
         $response->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
         $this->assertDatabaseCount('sertifikat', 10);
         $certificates = Sertifikat::query()->orderBy('id_sertifikat')->get();
-        $this->assertSame('MAGANG/2026/0001', $certificates[0]->nomor_sertifikat);
-        $this->assertSame('MAGANG/2026/0002', $certificates[1]->nomor_sertifikat);
+        $this->assertSame('MAGANG/2026/0100', $certificates[0]->nomor_sertifikat);
+        $this->assertSame('MAGANG/2026/0101', $certificates[1]->nomor_sertifikat);
+        $this->assertSame('MAGANG/2026/0109', $certificates[9]->nomor_sertifikat);
         $this->assertSame('Telah menyelesaikan program magang.', $certificates[0]->deskripsi);
         $this->assertSame('Telah menyelesaikan program magang.', $certificates[1]->deskripsi);
         $this->assertSame(Sertifikat::PDF_STATUS_PENDING, $certificates[0]->pdf_status);
@@ -434,7 +508,7 @@ class CertificateIssuanceTest extends TestCase
                 $archive = new ZipArchive;
                 self::assertTrue($archive->open($archivePath));
                 self::assertSame(10, $archive->numFiles);
-                self::assertSame('MAGANG-2026-0001.pdf', $archive->getNameIndex(0));
+                self::assertSame('MAGANG-2026-0100.pdf', $archive->getNameIndex(0));
                 $archive->close();
             } finally {
                 if (is_file($archivePath)) {
@@ -471,6 +545,7 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => [$participant->id_peserta],
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'MAGANG/2026/0001',
             'tanggal_terbit' => '2026-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',
@@ -499,6 +574,7 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => [$participant->id_peserta],
             'id_jenis' => $competencyType->id_jenis,
             'id_template' => $competencyTemplate->id_template,
+            'nomor_sertifikat' => 'UJIKOM-2026-0001',
             'tanggal_terbit' => '2026-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',

@@ -5,6 +5,7 @@
     'cancelUrl',
     'method' => 'POST',
     'modal' => false,
+    'editMode' => false,
     'idPrefix' => '',
     'courseContext' => false,
     'selectedType' => '',
@@ -35,7 +36,7 @@
         :id-prefix="$idPrefix"
     />
 
-    @if ($courseContext || $participant !== null)
+    @if ($courseContext || $participant !== null || $editMode)
         <x-forms.field
             id="nis"
             name="nis"
@@ -50,7 +51,7 @@
         />
     @endif
 
-    @if ($courseContext || $participant !== null)
+    @if ($courseContext || $participant !== null || $editMode)
         <x-forms.field
             id="tempat_lahir"
             name="tempat_lahir"

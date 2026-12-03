@@ -29,6 +29,30 @@
             <input type="date" name="tanggal_terbit" value="{{ old('tanggal_terbit', now()->toDateString()) }}" required data-issuance-date>
             @error('tanggal_terbit') <small class="field-error">{{ $message }}</small> @enderror
         </label>
+        <label class="certificate-issuance-field">
+            <span><span data-issuance-number-label>Nomor sertifikat</span> <b>*</b></span>
+            <input
+                type="text"
+                name="nomor_sertifikat"
+                value="{{ old('nomor_sertifikat') }}"
+                maxlength="50"
+                placeholder="Contoh: KURSUS/2026/0010"
+                autocomplete="off"
+                required
+                data-issuance-number
+            >
+            <small class="certificate-issuance-number-hint" data-issuance-number-hint>
+                Untuk beberapa peserta, angka di bagian akhir akan dinaikkan otomatis.
+            </small>
+            @error('nomor_sertifikat') <small class="field-error">{{ $message }}</small> @enderror
+        </label>
+    </div>
+    <div class="certificate-issuance-number-preview" data-issuance-number-preview hidden>
+        <p data-issuance-number-summary aria-live="polite"></p>
+        <details data-issuance-number-list hidden>
+            <summary>Lihat nomor untuk setiap peserta</summary>
+            <ol data-issuance-number-items></ol>
+        </details>
     </div>
     <input type="hidden" name="id_template" value="{{ old('id_template') }}" data-issuance-template-id>
     <p class="certificate-issuance-template-used" data-issuance-template-used hidden></p>

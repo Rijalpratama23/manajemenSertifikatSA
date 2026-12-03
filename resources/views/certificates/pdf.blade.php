@@ -14,6 +14,7 @@
             'judul' => ['x' => 50, 'y' => 17, 'size' => 30],
             'diberikan' => ['x' => 50, 'y' => 31, 'size' => 13],
             'nama' => ['x' => 50, 'y' => 40, 'size' => 25],
+            'identitas' => ['x' => 50, 'y' => 47, 'size' => 11],
             'nomor' => ['x' => 22, 'y' => 86, 'size' => 11],
             'deskripsi' => ['x' => 50, 'y' => 58, 'size' => 15],
             'tanggal' => ['x' => 50, 'y' => 76, 'size' => 13],
@@ -59,8 +60,8 @@
             @if ($position['nama']['visible'] ?? true)
                 <div class="name" style="top: {{ $pdfPosition($position['nama'], 'y') }}; left: {{ $pdfPosition($position['nama'], 'x') }}; width: 160mm; margin-left:-80mm; margin-top:-0.5em; font-size: {{ $position['nama']['size'] }}pt;">{{ $sertifikat->peserta->nama }}</div>
             @endif
-            @if ($courseCertificate)
-                <div class="participant-identity" style="top: 47%; left: 50%; width: 180mm; margin-left: -90mm;">
+            @if ($courseCertificate && ($position['identitas']['visible'] ?? true))
+                <div class="participant-identity" style="top: {{ $pdfPosition($position['identitas'], 'y') }}; left: {{ $pdfPosition($position['identitas'], 'x') }}; width: 180mm; margin-left: -90mm; margin-top: -0.5em; font-size: {{ $position['identitas']['size'] }}pt;">
                     @if ($birthDetails)
                         Tempat, Tgl. Lahir: {{ $birthDetails }}
                         &nbsp;&nbsp;

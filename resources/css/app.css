@@ -685,6 +685,24 @@ input {
     background: #fff;
 }
 
+.stat-card-link {
+    display: block;
+    color: inherit;
+    text-decoration: none;
+    transition: border-color 140ms ease, box-shadow 140ms ease, transform 140ms ease;
+}
+
+.stat-card-link:hover {
+    border-color: #159d9b;
+    box-shadow: 0 5px 14px rgb(34 63 77 / 10%);
+    transform: translateY(-2px);
+}
+
+.stat-card-link:focus-visible {
+    outline: 3px solid rgb(22 143 145 / 35%);
+    outline-offset: 3px;
+}
+
 .stat-card-heading {
     display: flex;
     align-items: center;
@@ -3753,6 +3771,7 @@ input {
 }
 
 .certificate-template-position-item.is-nama,
+.certificate-template-position-item.is-identitas,
 .certificate-template-position-item.is-deskripsi,
 .certificate-template-position-item.is-tanggal,
 .certificate-template-position-item.is-nomor,
@@ -3942,6 +3961,7 @@ input {
 .certificate-template-form-preview-canvas .preview-sample-title,
 .certificate-template-form-preview-canvas .preview-sample-given,
 .certificate-template-form-preview-canvas .preview-sample-recipient,
+.certificate-template-form-preview-canvas .preview-sample-identity,
 .certificate-template-form-preview-canvas .preview-sample-description,
 .certificate-template-form-preview-canvas .preview-sample-date,
 .certificate-template-form-preview-canvas .preview-sample-qr,
@@ -4450,6 +4470,52 @@ input {
     gap: 10px 12px;
 }
 
+.certificate-issuance-number-hint {
+    color: #687685;
+    font-size: 9px;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+.certificate-issuance-number-preview {
+    display: grid;
+    gap: 5px;
+    margin-top: 9px;
+    padding: 8px 10px;
+    border: 1px solid #dce8eb;
+    border-radius: 8px;
+    color: #536271;
+    background: #f7fbfb;
+    font-size: 10px;
+}
+
+.certificate-issuance-number-preview[hidden],
+.certificate-issuance-number-preview details[hidden] {
+    display: none;
+}
+
+.certificate-issuance-number-preview p {
+    margin: 0;
+}
+
+.certificate-issuance-number-preview summary {
+    color: #168f91;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.certificate-issuance-number-preview ol {
+    max-height: 130px;
+    margin: 5px 0 0;
+    padding-left: 24px;
+    overflow-y: auto;
+}
+
+.certificate-issuance-number-preview li {
+    padding: 2px 0;
+    overflow-wrap: anywhere;
+}
+
 .certificate-issuance-template-used {
     margin: 5px 0 0;
     color: #63717d;
@@ -4549,11 +4615,7 @@ input {
 
 .issuance-preview-participant-details {
     position: absolute;
-    top: 47%;
-    left: 50%;
-    width: 60.61%;
     margin: 0;
-    transform: translate(-50%, -50%);
     color: #536271;
     font-size: 8px;
 }

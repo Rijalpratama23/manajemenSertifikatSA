@@ -5,10 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
-/**
- * Pencatat urutan nomor sertifikat per jenis per tahun (F-06).
- * Penambahan nomor_terakhir harus dilakukan di dalam transaksi dengan lockForUpdate().
- */
+/** Legacy storage retained for compatibility with existing databases. */
 class NomorUrut extends Model
 {
     public $timestamps = false;

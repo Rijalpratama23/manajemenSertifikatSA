@@ -5,7 +5,7 @@
             <header class="dashboard-header certificate-issuance-heading">
                 <div>
                     <h1>Terbitkan Sertifikat</h1>
-                    <p>Buat sertifikat baru untuk peserta. Nomor, QR Code, dan PDF dibuat otomatis</p>
+                    <p>Buat sertifikat baru untuk peserta. Nomor ditentukan admin; QR Code dan PDF dibuat otomatis.</p>
                 </div>
             </header>
 
@@ -135,14 +135,14 @@
             <header class="dashboard-header certificate-issuance-heading">
                 <div>
                     <h1>Terbitkan Sertifikat</h1>
-                    <p>Buat sertifikat baru untuk peserta. Nomor, QR Code, dan PDF dibuat otomatis</p>
+                    <p>Buat sertifikat baru untuk peserta. Nomor ditentukan admin; QR Code dan PDF dibuat otomatis.</p>
                 </div>
             </header>
 
             @if ($reissueCertificate)
                 <div class="certificate-archive-reissue-notice" role="status">
                     Penerbitan ulang dari sertifikat <strong>{{ $reissueCertificate->nomor_sertifikat }}</strong>.
-                    Tanggal terbit baru menggunakan tanggal hari ini dan nomor sertifikat akan dibuat ulang.
+                    Tanggal terbit baru menggunakan tanggal hari ini. Masukkan nomor sertifikat baru sebelum menerbitkan.
                 </div>
             @endif
 
@@ -187,7 +187,7 @@
                                     <circle cx="12" cy="12" r="9" stroke="currentColor" stroke-width="1.7"/>
                                     <path d="M12 11v5m0-8h.01" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/>
                                 </svg>
-                                <p>Nomor sertifikat dibuat otomatis dan <strong>tidak dapat diubah</strong> setelah terbit. Periksa pratinjau sebelum menerbitkan.</p>
+                                <p>Nomor sertifikat ditentukan admin dan <strong>tidak dapat diubah</strong> setelah terbit. Untuk batch, nomor akhir akan berurutan.</p>
                             </div>
                         </aside>
                     </div>
@@ -228,9 +228,13 @@
                                 <dt>Template</dt>
                                 <dd data-issuance-confirm-template>-</dd>
                             </div>
+                            <div>
+                                <dt>Nomor sertifikat</dt>
+                                <dd data-issuance-confirm-number>-</dd>
+                            </div>
                         </dl>
                         <p id="certificate-issuance-confirmation-message">
-                            Nomor sertifikat dibuat otomatis dan <strong>tidak dapat diubah</strong> setelah terbit. Pastikan data sudah benar.
+                            Nomor yang Anda tentukan akan digunakan saat penerbitan dan <strong>tidak dapat diubah</strong> setelah terbit. Pastikan rentang nomor batch sudah benar.
                         </p>
                         <div class="certificate-issuance-confirmation-actions">
                             <button class="certificate-issuance-confirmation-review" type="button" data-issuance-confirm-cancel>Periksa lagi</button>
