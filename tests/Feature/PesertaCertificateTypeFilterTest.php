@@ -232,7 +232,25 @@ class PesertaCertificateTypeFilterTest extends TestCase
         );
 
         $template->update([
-            'konfigurasi_posisi' => ['identitas' => ['visible' => false]],
+            'konfigurasi_posisi' => [
+                'foto' => ['x' => 70, 'y' => 75, 'size' => 10, 'visible' => true],
+            ],
+        ]);
+        $configuredPhotoHtml = view('certificates.pdf', [
+            'sertifikat' => $certificate->fresh()->load(['peserta', 'jenis', 'template']),
+            'background' => 'data:image/png;base64,',
+            'qrCode' => 'data:image/png;base64,',
+        ])->render();
+        $this->assertStringContainsString(
+            'left: 207.90mm; top: 157.50mm; width: 29.70mm; height: 39.60mm; margin-left: -14.85mm; margin-top: -19.80mm;',
+            $configuredPhotoHtml,
+        );
+
+        $template->update([
+            'konfigurasi_posisi' => [
+                'identitas' => ['visible' => false],
+                'foto' => ['visible' => false],
+            ],
         ]);
         $hiddenIdentityHtml = view('certificates.pdf', [
             'sertifikat' => $certificate->fresh()->load(['peserta', 'jenis', 'template']),
@@ -240,6 +258,7 @@ class PesertaCertificateTypeFilterTest extends TestCase
             'qrCode' => 'data:image/png;base64,',
         ])->render();
         $this->assertStringNotContainsString('Nomor Induk: 202400001', $hiddenIdentityHtml);
+        $this->assertStringNotContainsString('Area foto 3 x 4', $hiddenIdentityHtml);
 
         Schema::dropIfExists('kursus');
     }

@@ -3779,6 +3779,16 @@ input {
     width: max-content;
 }
 
+.certificate-template-position-item.is-foto {
+    display: grid;
+    width: 8.55%;
+    aspect-ratio: 3 / 4;
+    place-items: center;
+    padding: 0;
+    border-color: #536271;
+    color: #526170;
+}
+
 .certificate-template-position-item.is-deskripsi {
     max-width: 70%;
 }
@@ -3965,6 +3975,7 @@ input {
 .certificate-template-form-preview-canvas .preview-sample-description,
 .certificate-template-form-preview-canvas .preview-sample-date,
 .certificate-template-form-preview-canvas .preview-sample-qr,
+.certificate-template-form-preview-canvas .preview-sample-photo,
 .certificate-template-form-preview-canvas .preview-sample-number {
     position: absolute;
     z-index: 2;
@@ -3980,6 +3991,14 @@ input {
 .certificate-template-form-preview-canvas .preview-sample-qr {
     display: grid;
     place-items: center;
+    border: 1px solid #5d6c77;
+}
+
+.certificate-template-form-preview-canvas .preview-sample-photo {
+    display: grid;
+    aspect-ratio: 3 / 4;
+    place-items: center;
+    padding: 0;
     border: 1px solid #5d6c77;
 }
 
@@ -4683,6 +4702,8 @@ input {
 
 .issuance-preview-photo {
     display: none;
+    width: 8.55%;
+    aspect-ratio: 3 / 4;
 }
 
 .certificate-issuance-certificate.is-course .issuance-preview-photo {
@@ -4690,14 +4711,16 @@ input {
     top: 77%;
     left: 75%;
     display: grid;
-    width: 8.55%;
-    height: 16.14%;
     place-items: center;
     transform: translate(-50%, -50%);
     border: 1px solid #536271;
     color: #536271;
     background: rgb(255 255 255 / 70%);
     font-size: 7px;
+}
+
+.issuance-preview-photo[hidden] {
+    display: none !important;
 }
 
 .certificate-issuance-preview-caption {
