@@ -31,8 +31,10 @@ class SertifikatController extends Controller
             ->orderBy('nama')
             ->get([
                 'id_peserta',
+                'id_eksternal',
                 'nis',
                 'nama',
+                'terdaftar_kursus',
                 'tempat_lahir',
                 'tanggal_lahir',
                 'email',
@@ -178,9 +180,37 @@ class SertifikatController extends Controller
                 ],
             ]);
         }
-        $validator->after(function ($validator) use ($request) {
+        $validator->after(function ($validator) use ($request, $isCourseCertificate) {
             $participants = $request->input('id_peserta', []);
-            if (! is_array($participants) || count($participants) <= 1) {
+            if (! is_array($participants)) {
+                return;
+            }
+
+            if ($isCourseCertificate && $participants !== []) {
+                $eligibleParticipantIds = Peserta::query()
+                    ->whereIn('id_peserta', $participants)
+                    ->where(function ($query) {
+                        $query->where('terdaftar_kursus', true)
+                            ->orWhere(function ($query) {
+                                $query->whereNull('id_eksternal')
+                                    ->whereNotNull('nis');
+                            })
+                            ->orWhereHas('jenisSertifikat', fn ($query) => $query
+                                ->whereIn('jenis_sertifikat.kode', ['KURSUS', '34']));
+                    })
+                    ->pluck('id_peserta')
+                    ->map(fn ($id) => (string) $id)
+                    ->all();
+
+                if (count($eligibleParticipantIds) !== count(array_unique(array_map('strval', $participants)))) {
+                    $validator->errors()->add(
+                        'id_peserta',
+                        'Pilih hanya peserta yang terdaftar pada kursus.',
+                    );
+                }
+            }
+
+            if (count($participants) <= 1) {
                 return;
             }
 

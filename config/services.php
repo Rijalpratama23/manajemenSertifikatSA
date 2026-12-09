@@ -35,4 +35,11 @@ return [
         ],
     ],
 
+    'subot' => [
+        'base_url' => env('SUBOT_API_BASE_URL'),
+        'api_token' => env('SUBOT_API_TOKEN'),
+        'webhook_secret' => env('SUBOT_WEBHOOK_SECRET'),
+        'webhook_timestamp_tolerance' => (int) env('SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE', 300),
+    ],
+
 ];

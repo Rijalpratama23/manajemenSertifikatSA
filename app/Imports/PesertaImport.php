@@ -125,7 +125,7 @@ class PesertaImport implements ToCollection, WithEvents, WithStartRow
                 'nama' => ['required', 'string', 'max:150'],
                 'email' => ['nullable', 'string', 'email', 'max:150'],
                 'asal_instansi' => ['nullable', 'string', 'max:150'],
-                'nis' => ['nullable', 'integer', 'min:1'],
+                'nis' => ['nullable', 'string', 'max:32', 'regex:/^\d+$/D'],
                 'tempat_lahir' => ['nullable', 'string', 'max:100'],
                 'tanggal_lahir' => ['nullable', 'date', 'before_or_equal:today'],
             ]);
@@ -202,7 +202,7 @@ class PesertaImport implements ToCollection, WithEvents, WithStartRow
         }
 
         if (preg_match('/^\d+$/D', $value) === 1) {
-            return ltrim($value, '0') ?: '0';
+            return $value;
         }
 
         if (

@@ -2,7 +2,7 @@
 
 Modul manajemen sertifikat untuk Sukarobot Academy. Modul ini menjadi bagian dari **sistem perusahaan yang sudah berjalan**: admin membukanya dari menu navigasi sistem utama, lalu langsung masuk ke dashboard manajemen sertifikat. Modul menerbitkan, menyimpan, mencari, dan memverifikasi sertifikat secara terpusat, dengan data peserta yang diambil dari sistem utama lewat API.
 
-> Status: **tahap persiapan implementasi, dengan revisi dari atasan**. Struktur database, model, seeder, dan sebagian besar fitur admin sudah tersedia. Revisi terbaru (integrasi dengan sistem utama dan penghapusan pengguna peserta) belum diterapkan di kode dan dicatat sebagai rencana. Lihat [Perubahan terbaru](#perubahan-terbaru) dan [Status pengembangan](#status-pengembangan).
+> Status: **integrasi penerimaan peserta Subot tersedia di kode dan menunggu konfigurasi serta validasi staging**. Integrasi pengiriman sertifikat ke Subot (F-14) dan akses admin dari menu Subot/SSO (F-15) masih berupa rencana.
 
 ## Perubahan terbaru
 
@@ -63,7 +63,7 @@ Setiap jenis memiliki kode singkat (dipakai pada nomor sertifikat) dan template 
 | Kode | Fitur                                                                                                                                                                   | Pengguna            | Status                                  |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------- |
 | F-01 | Login dan logout admin                                                                                                                                                  | Admin               | Tersedia, perlu disesuaikan dengan F-15 |
-| F-02 | Kelola data peserta (lihat, tambah, ubah, hapus). Data peserta kursus diterima dari sistem utama; jenis lain dengan input manual atau impor Excel (menunggu konfirmasi) | Admin               | Tersedia, perlu disesuaikan dengan F-13 |
+| F-02 | Kelola data peserta; peserta kursus diterima dari Subot, jenis lain dengan input manual atau impor Excel  | Admin               | Tersedia, integrasi Kursus menunggu validasi staging |
 | F-03 | Kelola jenis sertifikat                                                                                                                                                 | Admin               | Tersedia                                |
 | F-04 | Kelola template sertifikat per jenis                                                                                                                                    | Admin               | Tersedia                                |
 | F-05 | Terbitkan sertifikat (pilih peserta, jenis, periode; isi nilai, predikat, durasi)                                                                                       | Admin               | Tersedia                                |
@@ -74,13 +74,13 @@ Setiap jenis memiliki kode singkat (dipakai pada nomor sertifikat) dan template 
 | F-10 | ~~Unduh sertifikat oleh peserta~~                                                                                                                                       | -                   | Dihapus                                 |
 | F-11 | Verifikasi keaslian: status valid, dibatalkan, atau tidak ditemukan                                                                                                     | Publik (tanpa akun) | Tersedia                                |
 | F-12 | Batalkan sertifikat yang salah dan terbitkan ulang dengan nomor baru                                                                                                    | Admin               | Tersedia                                |
-| F-13 | Menerima data peserta dari sistem utama lewat API                                                                                                                       | Sistem              | Rencana                                 |
+| F-13 | Menerima data peserta dari Subot lewat webhook dan API sinkronisasi                                                                                                      | Sistem              | Implementasi tersedia; perlu validasi staging |
 | F-14 | Mengirim data sertifikat ke sistem utama lewat API                                                                                                                      | Sistem              | Rencana                                 |
 | F-15 | Akses dari menu navigasi sistem utama langsung ke dashboard sertifikat                                                                                                  | Admin               | Rencana                                 |
 
-## Integrasi dengan sistem utama (rencana)
+## Integrasi data peserta Subot
 
-Bagian ini masih rancangan awal. Spesifikasi API sistem utama (alamat, format data, autentikasi) belum diterima, jadi rincian di bawah harus disesuaikan.
+Subot menjadi sumber data peserta Kursus. Rincian endpoint, payload, dan autentikasi tersedia pada bagian [Konfigurasi integrasi Subot](#konfigurasi-integrasi-subot). Akses admin dari menu Subot dan pengiriman data sertifikat kembali ke Subot masih menunggu implementasi terpisah.
 
 ```
   Sistem utama Sukarobot                    Modul sertifikat
@@ -93,13 +93,13 @@ Bagian ini masih rancangan awal. Spesifikasi API sistem utama (alamat, format da
             +----- klik menu: masuk dashboard -------+
 ```
 
-**Data masuk (F-13).** Sistem utama mengirim atau menyediakan data siswa kursus: nama, email, asal instansi, dan ID siswa di sistem utama. Modul menyimpannya di tabel `peserta` dengan penanda `id_eksternal`. Penyimpanan bersifat _upsert_ (data yang sama tidak diduplikasi) dan aman diulang.
+**Data masuk (F-13).** Subot mengirim webhook untuk pendaftaran kursus dan perubahan data siswa. Modul juga mengambil data awal melalui API cursor-paginated. UUID `student_id` disimpan sebagai `id_eksternal` dan menjadi kunci _upsert_; NIS bukan kunci integrasi. Pendaftaran `individu` dan `ekskul` disertakan, pendaftaran yang dibatalkan tidak memenuhi syarat, dan NIS boleh kosong.
 
-**Data keluar (F-14).** Saat sertifikat diterbitkan atau dibatalkan, modul mengirim ke sistem utama: ID siswa, nomor sertifikat, jenis, status, tanggal terbit, dan link verifikasi. Dengan begitu sistem utama dapat menampilkan sertifikat milik siswa tanpa perlu modul ini menyediakan halaman untuk peserta.
+**Rencana data keluar (F-14).** Setelah fitur ini dibuat, saat sertifikat diterbitkan atau dibatalkan, modul akan mengirim ke Subot: ID siswa, nomor sertifikat, jenis, status, tanggal terbit, dan link verifikasi. Dengan begitu Subot dapat menampilkan sertifikat milik siswa tanpa modul ini menyediakan halaman peserta.
 
 **Akses (F-15).** Menu di sistem utama membuka modul ini. Bentuk autentikasinya, apakah satu login bersama (SSO atau token bertanda tangan dari sistem utama) atau login terpisah seperti sekarang, menunggu konfirmasi.
 
-Prinsip rancangan yang diusulkan:
+Prinsip integrasi yang berlaku atau direncanakan:
 
 - Sistem utama menjadi sumber data peserta kursus. Kolom yang berasal dari API tidak diubah manual di modul ini, supaya tidak bertabrakan dengan data sumber.
 - Pengiriman keluar berjalan lewat antrean dengan percobaan ulang bila gagal, dan setiap pengiriman tercatat di log sinkronisasi.
@@ -140,14 +140,17 @@ Nama tabel dan kolom mengikuti ERD (bukan konvensi plural Laravel).
 
 Relasi utama: peserta ↔ jenis sertifikat melalui `peserta_jenis_sertifikat`, peserta → sertifikat, jenis → template, jenis → sertifikat, template → sertifikat, admin → sertifikat.
 
-**Perubahan database yang direncanakan** untuk integrasi (belum ada di migrasi):
+**Perubahan database integrasi yang sudah diterapkan dan direncanakan:**
 
 | Tabel                     | Perubahan                                                                                                                                            |
 | ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `peserta`                 | Tambah `id_eksternal` (ID siswa di sistem utama, unik, boleh kosong untuk data manual), `sumber` (`api`, `manual`, `impor`), dan `disinkronkan_pada` |
-| `sertifikat`              | Tambah `status_sinkron` (`belum`, `terkirim`, `gagal`) dan `disinkronkan_pada`                                                                       |
-| `log_sinkronisasi` (baru) | Arah (masuk atau keluar), data yang diproses, status, pesan galat, dan waktu                                                                         |
-| `admin`                   | Disesuaikan dengan keputusan autentikasi (F-15), misalnya `password_hash` boleh kosong bila memakai login bersama                                    |
+| `peserta`                 | UUID eksternal unik, sumber/status sumber, status pendaftaran kursus, waktu pembaruan sumber/sinkronisasi; NIS disimpan sebagai teks agar angka nol di depan terjaga |
+| `subot_webhook_events` (baru) | ID event unik dan waktu penerimaan untuk deduplikasi webhook                                                                                     |
+| `sertifikat`              | Rencana F-14: tambah `status_sinkron` (`belum`, `terkirim`, `gagal`) dan `disinkronkan_pada`                                                          |
+| `log_sinkronisasi` (baru) | Rencana: catatan arah, status, pesan galat, dan waktu sinkronisasi; belum diterapkan                                                                 |
+| `admin`                   | Rencana F-15: disesuaikan dengan keputusan autentikasi, misalnya `password_hash` boleh kosong bila memakai login bersama                              |
+
+F-13 mencakup penerimaan webhook dan sinkronisasi awal/berkala dari Subot. Pengiriman data sertifikat kembali ke Subot (F-14) belum diimplementasikan.
 
 ## Keamanan dan privasi
 
@@ -231,21 +234,40 @@ php artisan queue:work certificate_pdfs --queue=certificate-pdfs --tries=3 --tim
 
 Halaman hasil penerbitan akan diperbarui otomatis selama PDF sedang diproses. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
 
-### Konfigurasi integrasi (rencana)
+### Konfigurasi integrasi Subot
 
-Variabel berikut belum dipakai oleh kode dan nama finalnya mengikuti spesifikasi API sistem utama:
+Atur URL API, token API, dan secret webhook khusus untuk setiap lingkungan. Jangan memakai kredensial produksi di staging.
 
 ```
-SISTEM_UTAMA_BASE_URL=       # alamat API sistem utama
-SISTEM_UTAMA_API_TOKEN=      # token untuk memanggil sistem utama (keluar)
-INTEGRASI_API_TOKEN=         # token yang dipakai sistem utama memanggil modul ini (masuk)
+SUBOT_API_BASE_URL=https://subot.example.test
+SUBOT_API_TOKEN=             # Bearer token untuk sinkronisasi awal/berkala
+SUBOT_WEBHOOK_SECRET=        # secret HMAC yang sama dengan konfigurasi pengirim di Subot
+SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE=300
 ```
+
+Endpoint webhook penerima:
+
+```
+POST /api/integrations/subot/students
+```
+
+Konfigurasikan URL lengkap endpoint tersebut pada Subot sebagai `CERTIFICATE_INTEGRATION_WEBHOOK_URL` dan gunakan secret yang sama pada `CERTIFICATE_INTEGRATION_WEBHOOK_SECRET` di Subot serta `SUBOT_WEBHOOK_SECRET` di aplikasi ini. Nilai `SUBOT_API_TOKEN` di aplikasi ini harus sama dengan `CERTIFICATE_INTEGRATION_API_TOKEN` di Subot. Gunakan nilai berbeda untuk staging dan produksi. Webhook diverifikasi dengan HMAC-SHA256 atas `timestamp + "." + raw body`; ID event dideduplikasi dan pembaruan yang lebih lama diabaikan. Payload siswa tidak disimpan dalam log event.
+
+Sinkronisasi manual:
+
+```bash
+php artisan subot:sync-students
+```
+
+Sinkronisasi berkala dijadwalkan setiap jam untuk menangkap perubahan status pendaftaran kursus, karena Subot belum mengirim event khusus untuk perubahan status pendaftaran. Jalankan scheduler Laravel di server (`php artisan schedule:work` untuk pengembangan, atau scheduler/cron yang menjalankan `php artisan schedule:run` setiap menit di server). Untuk webhook masuk, aplikasi memproses dan menyimpan event secara sinkron sebelum mengirim respons `2xx`; worker queue pengirim webhook tetap dijalankan di sisi Subot.
+
+API Subot perlu menyertakan status semua relasi pendaftaran yang relevan—termasuk yang dibatalkan—agar sinkronisasi berkala dapat menonaktifkan peserta yang pendaftarannya berubah menjadi batal. Sistem sertifikat hanya menganggap pendaftaran `individu` atau `ekskul` yang statusnya bukan dibatalkan sebagai peserta Kursus yang layak. Sebelum produksi, pastikan migrasi UUID sudah diterapkan di Subot dan kedua aplikasi berkomunikasi melalui HTTPS.
 
 ## Struktur folder penting
 
 ```
 app/Models/              Admin, Peserta, JenisSertifikat, TemplateSertifikat, NomorUrut, Sertifikat
-database/migrations/     6 migrasi sesuai ERD (migrasi integrasi menyusul)
+database/migrations/     Skema utama dan migrasi integrasi Subot
 database/seeders/        Jenis sertifikat dan akun admin awal
 storage/app/private/     PDF sertifikat dan berkas template (privat)
 docs/                    Dokumen requirement, use case, flowchart, ERD
@@ -262,11 +284,11 @@ docs/                    Dokumen requirement, use case, flowchart, ERD
 - [x] F-08, F-12 Arsip sertifikat admin, pencarian/filter, pembatalan dan alur terbit ulang
 - [x] F-11 Verifikasi publik
 - [ ] ~~F-09, F-10 Pencarian dan unduh peserta~~ (dihapus dari cakupan: tidak ada pengguna peserta)
-- [ ] Menerima spesifikasi API dari sistem utama
-- [ ] F-13 Menerima data peserta dari sistem utama
+- [x] Menerima spesifikasi API peserta Subot
+- [x] F-13 Menerima data peserta kursus dari Subot (webhook dan sinkronisasi awal/berkala)
 - [ ] F-14 Mengirim data sertifikat ke sistem utama
 - [ ] F-15 Akses dari menu sistem utama dan penyesuaian login
-- [ ] Penyesuaian seeder jenis sertifikat dan data peserta (kolom `id_eksternal`, `sumber`)
+- [x] Penyesuaian model dan migrasi data peserta untuk integrasi Subot
 - [ ] Penyesuaian dokumen perancangan (use case, flowchart, ERD)
 - [ ] Backup database berkala dan pengujian
 

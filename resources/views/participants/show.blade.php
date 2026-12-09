@@ -10,10 +10,12 @@
                     class="participant-secondary-button"
                     href="{{ route('participants.index', request()->filled('jenis') ? ['jenis' => request('jenis')] : []) }}"
                 >Kembali</a>
-                <a
-                    class="participant-primary-button"
-                    href="{{ route('participants.edit', ['peserta' => $peserta, ...(request()->filled('jenis') ? ['jenis' => request('jenis')] : [])]) }}"
-                >Ubah Peserta</a>
+                @if (! $peserta->id_eksternal)
+                    <a
+                        class="participant-primary-button"
+                        href="{{ route('participants.edit', ['peserta' => $peserta, ...(request()->filled('jenis') ? ['jenis' => request('jenis')] : [])]) }}"
+                    >Ubah Peserta</a>
+                @endif
             </div>
         </header>
 

@@ -43,7 +43,15 @@ class PesertaController extends Controller
             $isCourseView = true;
             $courseParticipantSync->sync();
             $participants = Peserta::query()
-                ->whereNotNull('nis')
+                ->where(function ($query) {
+                    $query->where('terdaftar_kursus', true)
+                        ->orWhere(function ($query) {
+                            $query->whereNull('id_eksternal')
+                                ->whereNotNull('nis');
+                        })
+                        ->orWhereHas('jenisSertifikat', fn ($query) => $query
+                            ->whereIn('jenis_sertifikat.kode', ['KURSUS', '34']));
+                })
                 ->withCount('sertifikat')
                 ->with(['sertifikat:id_sertifikat,id_peserta,id_jenis,status'])
                 ->when($search !== '', function ($query) use ($search) {
@@ -58,7 +66,7 @@ class PesertaController extends Controller
                 ->withQueryString();
 
             $participants->getCollection()->transform(function ($course) {
-                $course->source = 'peserta-kursus';
+                $course->source = $course->id_eksternal ? 'kursus' : 'peserta-kursus';
                 return $course;
             });
             $editParticipant = isset($validated['edit'])
@@ -74,13 +82,19 @@ class PesertaController extends Controller
 
             $regularParticipants = Peserta::query()
                 ->withCount('sertifikat')
+                ->where(function ($query) {
+                    $query->whereNull('id_eksternal')
+                        ->orWhere('terdaftar_kursus', true)
+                        ->orWhereHas('jenisSertifikat', fn ($query) => $query
+                            ->whereIn('jenis_sertifikat.kode', ['KURSUS', '34']));
+                })
                 ->get();
 
             $combined = collect();
 
             foreach ($regularParticipants as $participant) {
                 $participant->setAttribute('nis', null);
-                $participant->setAttribute('source', 'peserta');
+                $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta');
                 $combined->put('peserta:'.strtolower(trim((string) $participant->nama)), $participant);
             }
 
@@ -90,7 +104,7 @@ class PesertaController extends Controller
                 if ($combined->has($key)) {
                     $participant = $combined->get($key);
                     $participant->setAttribute('nis', $course->nis);
-                    $participant->setAttribute('source', 'peserta-kursus');
+                    $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta-kursus');
                     $combined->put($key, $participant);
                 } else {
                     $course->id_peserta = null;
@@ -170,7 +184,7 @@ class PesertaController extends Controller
             $participants->getCollection()->transform(function (Peserta $participant) use ($courseNisByName) {
                 $course = $courseNisByName->get(strtolower(trim((string) $participant->nama)));
                 $participant->setAttribute('nis', $course?->nis ?? $participant->nis);
-                $participant->setAttribute('source', 'peserta');
+                $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta');
                 return $participant;
             });
 
@@ -191,6 +205,10 @@ class PesertaController extends Controller
             ? ($certificateTypes->firstWhere('id_jenis', (int) $selectedType)?->nama_jenis)
             : null;
 
+        if ($editParticipant?->id_eksternal !== null) {
+            $editParticipant = null;
+        }
+
         if ($request->boolean('partial')) {
             return response()->json([
                 'table' => view('components.admin.participant-table', [
@@ -209,6 +227,10 @@ class PesertaController extends Controller
         }
 
         $participantSearchSuggestions = Peserta::query()
+            ->where(function ($query) {
+                $query->whereNull('id_eksternal')
+                    ->orWhere('terdaftar_kursus', true);
+            })
             ->orderBy('nama')
             ->pluck('nama');
         if (Schema::hasTable('kursus')) {
@@ -277,8 +299,14 @@ class PesertaController extends Controller
         return view('participants.show', compact('peserta'));
     }
 
-    public function edit(Peserta $peserta): View
+    public function edit(Peserta $peserta): View|RedirectResponse
     {
+        if ($peserta->id_eksternal !== null) {
+            return redirect()
+                ->route('participants.index')
+                ->with('error', 'Data peserta yang berasal dari Subot dikelola di sistem Subot.');
+        }
+
         return view('participants.edit', ['participant' => $peserta]);
     }
 
@@ -289,6 +317,12 @@ class PesertaController extends Controller
         $selectedType = $typeId !== null
             ? JenisSertifikat::query()->find($typeId, ['id_jenis'])
             : null;
+        if ($peserta->id_eksternal !== null) {
+            return redirect()
+                ->route('participants.index', $selectedType ? ['jenis' => $selectedType->id_jenis] : [])
+                ->with('error', 'Data peserta yang berasal dari Subot dikelola di sistem Subot.');
+        }
+
         $validator = Validator::make($request->all(), [
             ...$this->participantRules($peserta),
             'jenis' => ['nullable', 'integer', Rule::exists('jenis_sertifikat', 'id_jenis')],
@@ -338,6 +372,12 @@ class PesertaController extends Controller
         ]);
         $selectedTypeId = $validated['jenis'] ?? null;
 
+        if ($peserta->id_eksternal !== null) {
+            return redirect()
+                ->route('participants.index', $selectedTypeId ? ['jenis' => $selectedTypeId] : [])
+                ->with('error', 'Data peserta yang berasal dari Subot dikelola di sistem Subot.');
+        }
+
         if ($peserta->sertifikat()->exists()) {
             return redirect()->route('participants.index', $selectedTypeId ? ['jenis' => $selectedTypeId] : [])
                 ->with('error', 'Peserta tidak dapat dihapus karena masih memiliki sertifikat.');
@@ -385,8 +425,7 @@ class PesertaController extends Controller
             'nama' => ['required', 'string', 'max:150'],
             'nis' => [
                 $courseContext || $participant?->nis !== null ? 'required' : 'nullable',
-                'integer',
-                'min:1',
+                'regex:/^\d{1,32}$/D',
                 $nisRule,
             ],
             'tempat_lahir' => ['nullable', 'string', 'max:100'],

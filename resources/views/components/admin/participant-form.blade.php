@@ -42,11 +42,13 @@
             name="nis"
             label="NIS"
             placeholder="Masukkan NIS peserta"
+            :maxlength="32"
             :value="old('nis', $participant?->nis)"
             :required="$courseContext || $participant?->nis !== null"
             :hint="$courseContext
-                ? 'Wajib diisi • Digunakan untuk identitas dan sinkronisasi peserta Kursus.'
-                : 'NIS tersinkron dengan daftar Kursus; perubahan akan diperbarui pada data Kursus.'"
+                ? 'Wajib untuk input manual. Data dari Subot dapat belum memiliki NIS.'
+                : 'NIS digunakan sebagai data peserta; integrasi Subot menggunakan ID siswa stabil.'"
+            inputmode="numeric"
             :id-prefix="$idPrefix"
         />
     @endif
