@@ -15,6 +15,12 @@ class Peserta extends Model
     protected $primaryKey = 'id_peserta';
 
     protected $fillable = [
+        'id_eksternal',
+        'sumber',
+        'status_sumber',
+        'terdaftar_kursus',
+        'disinkronkan_pada',
+        'sumber_diubah_pada',
         'nis',
         'nama',
         'tempat_lahir',
@@ -27,6 +33,9 @@ class Peserta extends Model
     {
         return [
             'tanggal_lahir' => 'date',
+            'terdaftar_kursus' => 'boolean',
+            'disinkronkan_pada' => 'datetime',
+            'sumber_diubah_pada' => 'datetime',
         ];
     }
 

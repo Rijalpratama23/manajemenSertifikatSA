@@ -47,7 +47,7 @@
             <label
                 class="certificate-issuance-participant"
                 data-issuance-participant-row
-                data-course-participant="{{ $item->nis ? 'true' : 'false' }}"
+                data-course-participant="{{ $item->terdaftar_kursus || (! $item->id_eksternal && $item->nis) ? 'true' : 'false' }}"
                 data-issued-types="{{ $item->sertifikat->where('status', \App\Models\Sertifikat::STATUS_AKTIF)->pluck('id_jenis')->implode(',') }}"
             >
                 <input

@@ -29,11 +29,13 @@ class CourseParticipantSyncService
             $nisValues = $courseParticipants->pluck('nis')->all();
             $participantsByNis = Peserta::query()
                 ->withCount('sertifikat')
+                ->whereNull('id_eksternal')
                 ->whereIn('nis', $nisValues)
                 ->get()
                 ->keyBy(fn (Peserta $participant) => (string) $participant->nis);
             $unlinkedParticipantsByName = Peserta::query()
                 ->withCount('sertifikat')
+                ->whereNull('id_eksternal')
                 ->whereNull('nis')
                 ->get(['id_peserta', 'nama'])
                 ->groupBy(fn (Peserta $participant) => $this->normalizeName($participant->nama));
