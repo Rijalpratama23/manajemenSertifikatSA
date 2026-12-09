@@ -23,7 +23,7 @@
             </span>
             <span class="issuance-preview-number" data-preview-position="nomor">Nomor: isi nomor sertifikat</span>
             <span class="issuance-preview-qr" data-preview-position="qr" aria-label="QR Code dibuat saat sertifikat diterbitkan"></span>
-            <span class="issuance-preview-photo" aria-label="Area foto 3 x 4 ditempel peserta">3×4</span>
+            <span class="issuance-preview-photo" data-preview-position="foto" aria-label="Area foto 3 x 4 ditempel peserta">3×4</span>
         </div>
     </div>
     <p class="certificate-issuance-preview-caption">Pratinjau memakai desain, posisi, dan nomor yang diinput. QR code asli dibuat saat sertifikat diterbitkan.</p>

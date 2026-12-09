@@ -15,6 +15,7 @@
             'diberikan' => ['x' => 50, 'y' => 31, 'size' => 13],
             'nama' => ['x' => 50, 'y' => 40, 'size' => 25],
             'identitas' => ['x' => 50, 'y' => 47, 'size' => 11],
+            'foto' => ['x' => 75, 'y' => 77, 'size' => 8.55],
             'nomor' => ['x' => 22, 'y' => 86, 'size' => 11],
             'deskripsi' => ['x' => 50, 'y' => 58, 'size' => 15],
             'tanggal' => ['x' => 50, 'y' => 76, 'size' => 13],
@@ -28,6 +29,8 @@
             $dimension = $axis === 'x' ? 297 : 210;
             return number_format($dimension * $percentage / 100, 2, '.', '').'mm';
         };
+        $photoWidth = 297 * (float) $position['foto']['size'] / 100;
+        $photoHeight = $photoWidth * 4 / 3;
     @endphp
     <style>
         @page { margin: 0; size: A4 landscape; }
@@ -44,7 +47,7 @@
         .number { position: absolute; left: 22mm; bottom: 18mm; text-align: left; font-size: 10pt; }
         .verification { position: absolute; right: 20mm; bottom: 16mm; width: 31mm; height: 31mm; }
         .participant-identity { position: absolute; margin-top: -0.5em; font-size: 11pt; font-weight: bold; text-align: center; }
-        .photo-placeholder { position: absolute; top: 77%; left: 75%; display: flex; width: 25.4mm; height: 33.9mm; align-items: center; justify-content: center; margin-left: -12.7mm; margin-top: -16.95mm; border: 0.5mm solid #243445; color: #243445; font-size: 11pt; font-weight: bold; }
+        .photo-placeholder { position: absolute; display: flex; align-items: center; justify-content: center; border: 0.5mm solid #243445; color: #243445; font-size: 11pt; font-weight: bold; }
     </style>
 </head>
 <body>
@@ -113,8 +116,12 @@
                 @php($qrOffset = number_format(297 * (float) $position['qr']['size'] / 200, 2, '.', '').'mm')
                 <img class="verification" style="left: {{ $pdfPosition($position['qr'], 'x') }}; top: {{ $pdfPosition($position['qr'], 'y') }}; right:auto; bottom:auto; margin-left:-{{ $qrOffset }}; margin-top:-{{ $qrOffset }}; width: {{ $qrSize }}; height: {{ $qrSize }};" src="{{ $qrCode }}" alt="QR verifikasi">
             @endif
-            @if ($courseCertificate)
-                <div class="photo-placeholder" aria-label="Area foto 3 x 4">3 x 4</div>
+            @if ($courseCertificate && ($position['foto']['visible'] ?? true))
+                <div
+                    class="photo-placeholder"
+                    style="left: {{ $pdfPosition($position['foto'], 'x') }}; top: {{ $pdfPosition($position['foto'], 'y') }}; width: {{ number_format($photoWidth, 2, '.', '') }}mm; height: {{ number_format($photoHeight, 2, '.', '') }}mm; margin-left: -{{ number_format($photoWidth / 2, 2, '.', '') }}mm; margin-top: -{{ number_format($photoHeight / 2, 2, '.', '') }}mm;"
+                    aria-label="Area foto 3 x 4"
+                >3 x 4</div>
             @endif
         </div>
     </main>

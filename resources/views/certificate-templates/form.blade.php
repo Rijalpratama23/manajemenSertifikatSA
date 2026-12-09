@@ -151,8 +151,8 @@
                                         @error('posisi.'.$key.'.y') <small class="field-error">{{ $message }}</small> @enderror
                                     </label>
                                     <label>
-                                        <span>Ukuran</span>
-                                        <input type="number" name="posisi[{{ $key }}][size]" value="{{ old('posisi.'.$key.'.size', $position['size']) }}" min="{{ $key === 'qr' ? 5 : 6 }}" max="{{ in_array($key, ['nama', 'judul']) ? 60 : 40 }}" step="1" data-position-size="{{ $key }}">
+                                        <span>{{ $key === 'foto' ? 'Lebar (% halaman)' : 'Ukuran' }}</span>
+                                        <input type="number" name="posisi[{{ $key }}][size]" value="{{ old('posisi.'.$key.'.size', $position['size']) }}" min="{{ in_array($key, ['qr', 'foto']) ? 5 : 6 }}" max="{{ $key === 'foto' ? 20 : (in_array($key, ['nama', 'judul']) ? 60 : 40) }}" step="{{ $key === 'foto' ? '0.01' : '1' }}" data-position-size="{{ $key }}">
                                     </label>
                                 </fieldset>
                             @endforeach
@@ -171,7 +171,8 @@
                                         @case('judul') SERTIFIKAT @break
                                         @case('diberikan') diberikan kepada @break
                                         @case('nama') Nama Peserta @break
-                                        @case('identitas') Nomor Induk: 202600001 @break
+                                        @case('identitas') NIS / Nomor Induk: 202600001 @break
+                                        @case('foto') 3 × 4 @break
                                         @case('nomor') Nomor: SA/2026/0001 @break
                                         @case('deskripsi') Telah menyelesaikan program pelatihan dengan baik @break
                                         @case('tanggal') Periode 1 Nov 2026 – 23 Nov 2026 @break
@@ -233,7 +234,8 @@
                 <span class="preview-sample-title">SERTIFIKAT</span>
                 <span class="preview-sample-given">diberikan kepada</span>
                 <span class="preview-sample-recipient">Nama Peserta</span>
-                <span class="preview-sample-identity">Nomor Induk: 202600001</span>
+                <span class="preview-sample-identity">NIS / Nomor Induk: 202600001</span>
+                <span class="preview-sample-photo">3 × 4</span>
                 <span class="preview-sample-description">Telah menyelesaikan program pelatihan dengan baik</span>
                 <span class="preview-sample-date">Periode 1 Nov 2026 – 23 Nov 2026</span>
                 <span class="preview-sample-qr">QR</span>

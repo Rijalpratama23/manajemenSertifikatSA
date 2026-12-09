@@ -63,6 +63,7 @@ class CertificateIssuanceTest extends TestCase
             ->assertSee('data-participant-nis="202500123"', false)
             ->assertSee('Template Magang')
             ->assertSee('data-template-positions=', false)
+            ->assertSee('data-preview-position="foto"', false)
             ->assertSee('37.5');
 
         $response = $this->actingAs($admin)->post(route('certificate-issues.store'), [

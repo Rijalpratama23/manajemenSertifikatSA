@@ -975,10 +975,11 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
         item.style.left = `${Math.min(100, Math.max(0, parseValue(xInput, 0)))}%`;
         item.style.top = `${Math.min(100, Math.max(0, parseValue(yInput, 0)))}%`;
 
-        if (key === 'qr') {
-            item.style.width = `${Math.min(40, Math.max(5, parseValue(sizeInput, 12)))}%`;
+        if (key === 'qr' || key === 'foto') {
+            const maxSize = key === 'foto' ? 20 : 40;
+            item.style.width = `${Math.min(maxSize, Math.max(5, parseValue(sizeInput, 12)))}%`;
             item.style.height = 'auto';
-            item.style.aspectRatio = '1';
+            item.style.aspectRatio = key === 'foto' ? '3 / 4' : '1';
             item.style.fontSize = `${10 * fontScale}px`;
         } else {
             const size = Math.min(
@@ -1277,6 +1278,7 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
                 deskripsi: previewCanvas.querySelector('.preview-sample-description'),
                 tanggal: previewCanvas.querySelector('.preview-sample-date'),
                 qr: previewCanvas.querySelector('.preview-sample-qr'),
+                foto: previewCanvas.querySelector('.preview-sample-photo'),
             };
 
             Object.entries(previewMap).forEach(([key, element]) => {
@@ -1300,10 +1302,10 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
                 element.style.left = `${x}%`;
                 element.style.top = `${y}%`;
 
-                if (key === 'qr') {
+                if (key === 'qr' || key === 'foto') {
                     element.style.width = `${size}%`;
                     element.style.height = 'auto';
-                    element.style.aspectRatio = '1';
+                    element.style.aspectRatio = key === 'foto' ? '3 / 4' : '1';
                     element.style.fontSize = `${10 * previewScale}px`;
                 } else {
                     element.style.fontSize = `${size * previewScale}px`;
@@ -1568,6 +1570,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         deskripsi: { x: 50, y: 58, size: 15 },
         tanggal: { x: 50, y: 76, size: 13 },
         qr: { x: 82, y: 86, size: 12 },
+        foto: { x: 75, y: 77, size: 8.55 },
     };
     const issuancePositionWidths = {
         judul: (90 / 297) * 100,
@@ -2047,10 +2050,10 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             element.style.top = `${y}%`;
             element.style.fontSize = `${size * previewScale}px`;
 
-            if (key === 'qr') {
+            if (key === 'qr' || key === 'foto') {
                 element.style.width = `${size}%`;
                 element.style.height = 'auto';
-                element.style.aspectRatio = '1';
+                element.style.aspectRatio = key === 'foto' ? '3 / 4' : '1';
             } else {
                 element.style.width = `${issuancePositionWidths[key]}%`;
             }
