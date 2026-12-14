@@ -2066,7 +2066,9 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         }
         const supportValue = (key) => {
             const input = activeFields?.querySelector(`[data-support-key="${key}"]`);
-            return input instanceof HTMLInputElement ? input.value.trim() : '';
+            return input instanceof HTMLInputElement || input instanceof HTMLSelectElement
+                ? input.value.trim()
+                : '';
         };
         if (periodPreview instanceof HTMLElement && dateStart instanceof HTMLInputElement && dateEnd instanceof HTMLInputElement) {
             if (isCourseCertificate) {
