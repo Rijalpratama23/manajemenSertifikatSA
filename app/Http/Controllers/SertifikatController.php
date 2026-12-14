@@ -17,6 +17,7 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Database\QueryException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SertifikatController extends Controller
@@ -172,12 +173,16 @@ class SertifikatController extends Controller
             'deskripsi' => [$isCourseCertificate ? 'nullable' : 'required', 'string', 'max:500'],
         ]);
         foreach ($typeFields as $field) {
+            $rules = [
+                $field['required'] ? 'required' : 'nullable',
+                'string',
+                'max:150',
+            ];
+            if (! empty($field['options'])) {
+                $rules[] = Rule::in($field['options']);
+            }
             $validator->addRules([
-                'data_pendukung.'.$field['key'] => [
-                    $field['required'] ? 'required' : 'nullable',
-                    'string',
-                    'max:150',
-                ],
+                'data_pendukung.'.$field['key'] => $rules,
             ]);
         }
         $validator->after(function ($validator) use ($request, $isCourseCertificate) {
@@ -438,16 +443,48 @@ class SertifikatController extends Controller
         $types = config('certificate-issuance.types', []);
         $schema = $types[strtoupper($jenis->kode)] ?? null;
         if ($schema) {
-            return $schema;
+            return $this->hydrateIssuanceFieldOptions($schema);
         }
 
         $name = mb_strtolower(trim($jenis->nama_jenis));
         foreach ($types as $candidate) {
             if (in_array($name, $candidate['names'] ?? [], true)) {
-                return $candidate;
+                return $this->hydrateIssuanceFieldOptions($candidate);
             }
         }
 
         return ['title' => 'Data pendukung', 'fields' => []];
+    }
+
+    private function hydrateIssuanceFieldOptions(array $schema): array
+    {
+        foreach ($schema['fields'] as &$field) {
+            if (($field['options_source'] ?? null) === 'subot_data_levels') {
+                $field['options'] = $this->subotCourseLevels();
+            }
+        }
+        unset($field);
+
+        return $schema;
+    }
+
+    private function subotCourseLevels(): array
+    {
+        try {
+            return DB::connection('subot')
+                ->table('data_levels')
+                ->whereNotNull('levels')
+                ->where('levels', '!=', '')
+                ->distinct()
+                ->pluck('levels')
+                ->map(fn ($level) => trim((string) $level))
+                ->filter(fn (string $level) => $level !== '')
+                ->unique(fn (string $level) => mb_strtolower($level))
+                ->sort(fn (string $left, string $right) => strcasecmp($left, $right))
+                ->values()
+                ->all();
+        } catch (QueryException) {
+            return [];
+        }
     }
 }

@@ -39,18 +39,36 @@
                     @endphp
                     <label class="certificate-issuance-field">
                         <span>{{ $field['label'] }} @if ($field['required']) <b>*</b> @endif</span>
-                        <input
-                            type="text"
-                            name="data_pendukung[{{ $field['key'] }}]"
-                            maxlength="{{ $fieldMax }}"
-                            value="{{ $fieldValue }}"
-                            placeholder="{{ $field['placeholder'] }}"
-                            @required($field['required'])
-                            data-support-input
-                            data-support-key="{{ $field['key'] }}"
-                            data-support-label="{{ $field['label'] }}"
-                            data-support-column="{{ $field['column'] ?? '' }}"
-                        >
+                        @if (! empty($field['options']))
+                            <select
+                                name="data_pendukung[{{ $field['key'] }}]"
+                                @required($field['required'])
+                                data-support-input
+                                data-support-key="{{ $field['key'] }}"
+                                data-support-label="{{ $field['label'] }}"
+                                data-support-column="{{ $field['column'] ?? '' }}"
+                            >
+                                <option value="">Pilih {{ strtolower($field['label']) }}</option>
+                                @foreach ($field['options'] as $option)
+                                    <option value="{{ $option }}" @selected((string) $fieldValue === (string) $option)>
+                                        {{ $option }}
+                                    </option>
+                                @endforeach
+                            </select>
+                        @else
+                            <input
+                                type="text"
+                                name="data_pendukung[{{ $field['key'] }}]"
+                                maxlength="{{ $fieldMax }}"
+                                value="{{ $fieldValue }}"
+                                placeholder="{{ $field['placeholder'] }}"
+                                @required($field['required'])
+                                data-support-input
+                                data-support-key="{{ $field['key'] }}"
+                                data-support-label="{{ $field['label'] }}"
+                                data-support-column="{{ $field['column'] ?? '' }}"
+                            >
+                        @endif
                         @if ($errors->has('data_pendukung.'.$field['key']))
                             <small class="field-error">{{ $errors->first('data_pendukung.'.$field['key']) }}</small>
                         @endif
