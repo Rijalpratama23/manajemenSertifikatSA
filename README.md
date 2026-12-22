@@ -241,9 +241,29 @@ Atur URL API, token API, dan secret webhook khusus untuk setiap lingkungan. Jang
 ```
 SUBOT_API_BASE_URL=https://subot.example.test
 SUBOT_API_TOKEN=             # Bearer token untuk sinkronisasi awal/berkala
+SUBOT_OAUTH_AUTHORIZATION_URL=https://subot.example.test/oauth/authorize
+SUBOT_OAUTH_TOKEN_URL=https://subot.example.test/oauth/token
+SUBOT_OAUTH_IDENTITY_URL=https://subot.example.test/api/v1/certificate/me
+SUBOT_OAUTH_ISSUER=https://subot.example.test
+SUBOT_SSO_CLIENT_ID=         # Client ID public Authorization Code + PKCE
+SUBOT_SSO_REDIRECT_URI=      # URL callback absolut, misalnya https://sertifikat.example.test/auth/subot/callback
+SUBOT_SSO_SCOPE=sso:profile
+SUBOT_API_OAUTH_CLIENT_ID=   # Client ID Client Credentials
+SUBOT_API_OAUTH_CLIENT_SECRET=# Client secret Client Credentials
+SUBOT_API_OAUTH_SCOPE="certificate:students:read certificate:catalog:read"
 SUBOT_WEBHOOK_SECRET=        # secret HMAC yang sama dengan konfigurasi pengirim di Subot
 SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE=300
 ```
+
+`SUBOT_SSO_REDIRECT_URI` harus sama persis dengan redirect URI yang didaftarkan pada client SSO Subot. Jangan memakai secret SSO sebagai secret API Client Credentials.
+
+Pemetaan identitas lokal hanya dibuat oleh operator setelah issuer, subject, dan akun admin diverifikasi:
+
+```bash
+php artisan subot:sso-map-admin "<issuer>" "<subject>" <admin_id>
+```
+
+Command tersebut hanya berjalan pada environment `local`.
 
 Endpoint webhook penerima:
 
