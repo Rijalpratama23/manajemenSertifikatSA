@@ -141,6 +141,35 @@ class CertificateIssuanceTest extends TestCase
         $this->get(route('certificate-issues.create'))->assertRedirect(route('login'));
     }
 
+    public function test_course_certificate_prestasi_is_a_select_with_fixed_choices(): void
+    {
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-prestasi-test',
+            'password_hash' => 'password',
+        ]);
+        $type = JenisSertifikat::query()->create([
+            'kode' => '34',
+            'nama_jenis' => 'Kursus',
+            'aktif' => true,
+        ]);
+        TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Kursus',
+            'berkas_desain' => 'certificate-templates/course.png',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('certificate-issues.create'))
+            ->assertOk()
+            ->assertSee('<select', false)
+            ->assertSee('name="data_pendukung[prestasi]"', false)
+            ->assertSee('<option value="Baik"', false)
+            ->assertSee('<option value="Sangat Baik"', false)
+            ->assertDontSee('placeholder="Pilih prestasi"', false);
+    }
+
     public function test_manual_certificate_numbers_are_required_unique_and_batch_numbers_need_a_numeric_suffix(): void
     {
         Queue::fake();

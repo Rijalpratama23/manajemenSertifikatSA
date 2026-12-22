@@ -37,7 +37,7 @@ return [
             'fields' => [
                 ['key' => 'nama_kursus', 'label' => 'Nama kursus', 'placeholder' => 'Contoh: Desain 3D', 'required' => true],
                 ['key' => 'tahun_ajaran', 'label' => 'Tahun ajaran', 'placeholder' => 'Contoh: 2025-2026', 'required' => true],
-                ['key' => 'prestasi', 'label' => 'Prestasi', 'placeholder' => 'Contoh: Baik', 'required' => true],
+                ['key' => 'prestasi', 'label' => 'Prestasi', 'placeholder' => 'Pilih prestasi', 'required' => true, 'options' => ['Baik', 'Sangat Baik']],
                 ['key' => 'level', 'label' => 'Level kursus', 'placeholder' => 'Pilih level kursus', 'required' => true, 'options_source' => 'subot_data_levels'],
                 ['key' => 'kota_terbit', 'label' => 'Kota penerbitan', 'placeholder' => 'Contoh: Sukabumi', 'required' => true],
                 ['key' => 'penyelenggara', 'label' => 'Penyelenggara kursus (opsional)', 'placeholder' => 'Nama lembaga atau instruktur', 'required' => false],
