@@ -38,6 +38,22 @@ return [
     'subot' => [
         'base_url' => env('SUBOT_API_BASE_URL'),
         'api_token' => env('SUBOT_API_TOKEN'),
+        'v2_sync_enabled' => env('SUBOT_V2_SYNC_ENABLED', false),
+        'sso' => [
+            'client_id' => env('SUBOT_SSO_CLIENT_ID'),
+            'redirect_uri' => env('SUBOT_SSO_REDIRECT_URI'),
+            'authorization_url' => env('SUBOT_OAUTH_AUTHORIZATION_URL'),
+            'token_url' => env('SUBOT_OAUTH_TOKEN_URL'),
+            'identity_url' => env('SUBOT_OAUTH_IDENTITY_URL'),
+            'issuer' => env('SUBOT_OAUTH_ISSUER'),
+            'scope' => env('SUBOT_SSO_SCOPE', 'sso:profile'),
+        ],
+        'api_oauth' => [
+            'token_url' => env('SUBOT_API_OAUTH_TOKEN_URL'),
+            'client_id' => env('SUBOT_API_OAUTH_CLIENT_ID'),
+            'client_secret' => env('SUBOT_API_OAUTH_CLIENT_SECRET'),
+            'scope' => env('SUBOT_API_OAUTH_SCOPE', 'certificate:students:read certificate:catalog:read'),
+        ],
         'webhook_secret' => env('SUBOT_WEBHOOK_SECRET'),
         'webhook_timestamp_tolerance' => (int) env('SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE', 300),
     ],

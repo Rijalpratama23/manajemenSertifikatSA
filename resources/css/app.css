@@ -281,6 +281,40 @@ input {
     transform: translateY(1px);
 }
 
+.subot-sso-button {
+    display: flex;
+    width: 100%;
+    min-height: 52px;
+    align-items: center;
+    justify-content: center;
+    margin-top: 12px;
+    border: 1.6px solid #07859a;
+    border-radius: 15px;
+    color: #07859a;
+    background: transparent;
+    font-size: 16px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-decoration: none;
+    box-sizing: border-box;
+    transition: color 150ms ease, background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+}
+
+.subot-sso-button:hover {
+    border-color: #067487;
+    color: #fff;
+    background: #067487;
+}
+
+.subot-sso-button:active {
+    transform: translateY(1px);
+}
+
+.subot-sso-button:focus-visible {
+    outline: 3px solid rgb(0 137 161 / 35%);
+    outline-offset: 3px;
+}
+
 .login-footer {
     margin: 26px 0 0;
     color: #777e80;
@@ -2805,6 +2839,12 @@ input {
     .submit-button {
         min-height: 52px;
     }
+
+    .subot-sso-button {
+        min-height: 48px;
+        border-radius: 12px;
+        font-size: 15px;
+    }
 }
 
 @media (max-height: 700px) {
@@ -3771,6 +3811,8 @@ input {
 }
 
 .certificate-template-position-item.is-nama,
+.certificate-template-position-item.is-jabatan_direktur,
+.certificate-template-position-item.is-direktur,
 .certificate-template-position-item.is-identitas,
 .certificate-template-position-item.is-deskripsi,
 .certificate-template-position-item.is-tanggal,
@@ -3795,6 +3837,11 @@ input {
 
 .certificate-template-position-item.is-nama {
     font-weight: 700;
+}
+
+.certificate-template-position-item.is-direktur {
+    font-weight: 700;
+    text-decoration: underline;
 }
 
 .certificate-template-position-item.is-qr {
@@ -3971,6 +4018,8 @@ input {
 .certificate-template-form-preview-canvas .preview-sample-title,
 .certificate-template-form-preview-canvas .preview-sample-given,
 .certificate-template-form-preview-canvas .preview-sample-recipient,
+.certificate-template-form-preview-canvas .preview-sample-director-title,
+.certificate-template-form-preview-canvas .preview-sample-director,
 .certificate-template-form-preview-canvas .preview-sample-identity,
 .certificate-template-form-preview-canvas .preview-sample-description,
 .certificate-template-form-preview-canvas .preview-sample-date,
@@ -4012,6 +4061,18 @@ input {
     color: #1f2937;
     font-size: clamp(16px, 3vw, 28px);
     font-weight: 700;
+}
+
+.preview-sample-director {
+    color: #1f2937;
+    font-size: clamp(10px, 1.5vw, 15px);
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.preview-sample-director-title {
+    color: #4b5563;
+    font-size: clamp(10px, 1.5vw, 15px);
 }
 
 .preview-sample-description,
@@ -4551,6 +4612,66 @@ input {
 
 .certificate-issuance-support .certificate-issuance-fields-grid {
     row-gap: 9px;
+}
+
+.certificate-course-assessments {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.certificate-course-assessment[hidden],
+.certificate-course-assessment-unmapped[hidden] {
+    display: none;
+}
+
+.certificate-course-assessment {
+    min-width: 0;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid #dce8eb;
+    border-radius: 8px;
+}
+
+.certificate-course-assessment legend {
+    padding: 0 5px;
+    color: #34495a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.certificate-course-assessment-table-wrap {
+    overflow-x: auto;
+}
+
+.certificate-course-assessment-table {
+    width: 100%;
+    min-width: 440px;
+    border-collapse: collapse;
+    color: #34495a;
+    font-size: 10px;
+}
+
+.certificate-course-assessment-table th,
+.certificate-course-assessment-table td {
+    padding: 6px 8px;
+    border: 1px solid #dce8eb;
+    text-align: left;
+}
+
+.certificate-course-assessment-table th:last-child,
+.certificate-course-assessment-table td:last-child {
+    width: 38%;
+}
+
+.certificate-course-assessment-table select {
+    width: 100%;
+}
+
+.certificate-course-assessment-unmapped {
+    margin: 0;
+    color: #9c4a12;
+    font-size: 11px;
 }
 
 .certificate-issuance-aside {
@@ -6184,6 +6305,11 @@ input {
         min-height: 48px;
     }
 
+    .subot-sso-button {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
     .login-footer {
         margin-top: 14px;
     }
@@ -6258,6 +6384,12 @@ input {
         min-height: 42px;
         border-radius: 12px;
         font-size: 16px;
+    }
+
+    .subot-sso-button {
+        min-height: 40px;
+        border-radius: 12px;
+        font-size: 14px;
     }
 
     .login-footer {

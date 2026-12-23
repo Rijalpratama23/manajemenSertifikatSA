@@ -908,6 +908,8 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
         judul: { x: 50, y: 17, size: 30 },
         diberikan: { x: 50, y: 31, size: 13 },
         nama: { x: 50, y: 40, size: 25 },
+        jabatan_direktur: { x: 50, y: 79, size: 11 },
+        direktur: { x: 50, y: 84, size: 11 },
         identitas: { x: 50, y: 47, size: 11 },
         nomor: { x: 22, y: 86, size: 11 },
         deskripsi: { x: 50, y: 58, size: 15 },
@@ -1273,6 +1275,8 @@ if (certificateTemplateForm instanceof HTMLFormElement) {
                 judul: previewCanvas.querySelector('.preview-sample-title'),
                 diberikan: previewCanvas.querySelector('.preview-sample-given'),
                 nama: previewCanvas.querySelector('.preview-sample-recipient'),
+                jabatan_direktur: previewCanvas.querySelector('.preview-sample-director-title'),
+                direktur: previewCanvas.querySelector('.preview-sample-director'),
                 identitas: previewCanvas.querySelector('.preview-sample-identity'),
                 nomor: previewCanvas.querySelector('.preview-sample-number'),
                 deskripsi: previewCanvas.querySelector('.preview-sample-description'),
@@ -1971,6 +1975,57 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
                 && fieldset.dataset.issuanceTypeFields === typeCode);
     };
 
+    const syncCourseNameFromLevel = (overwrite = false) => {
+        const fields = activeSupportFields();
+        const levelInput = fields?.querySelector('[data-support-key="level"]');
+        const courseNameInput = fields?.querySelector('[data-support-key="nama_kursus"]');
+
+        if (!(levelInput instanceof HTMLSelectElement) || !(courseNameInput instanceof HTMLInputElement)) {
+            return;
+        }
+
+        if (!overwrite && courseNameInput.value.trim() !== '') {
+            return;
+        }
+
+        courseNameInput.value = levelInput.value.trim();
+    };
+
+    const updateCourseAssessmentFields = () => {
+        const selectedType = typeSelect instanceof HTMLSelectElement
+            ? typeSelect.selectedOptions[0]
+            : null;
+        const isCourseCertificate = selectedType?.dataset.courseParticipants === 'true';
+        const levelInput = activeSupportFields()?.querySelector('[data-support-key="level"]');
+        const selectedLevel = levelInput instanceof HTMLSelectElement
+            ? levelInput.value.trim().replace(/\s+/g, ' ').toLocaleLowerCase()
+            : '';
+        let hasAssessmentTemplate = false;
+
+        certificateIssuanceForm.querySelectorAll('[data-assessment-level]').forEach((fieldset) => {
+            if (!(fieldset instanceof HTMLFieldSetElement)) {
+                return;
+            }
+
+            const active = isCourseCertificate
+                && selectedLevel !== ''
+                && fieldset.dataset.assessmentLevel === selectedLevel;
+            fieldset.hidden = !active;
+            fieldset.disabled = !active;
+            hasAssessmentTemplate = hasAssessmentTemplate || active;
+        });
+
+        const unmappedNotice = certificateIssuanceForm.querySelector('[data-assessment-unmapped]');
+        if (unmappedNotice instanceof HTMLElement) {
+            unmappedNotice.hidden = !isCourseCertificate || selectedLevel === '' || hasAssessmentTemplate;
+        }
+
+        const trainerNotice = certificateIssuanceForm.querySelector('[data-course-trainer-notice]');
+        if (trainerNotice instanceof HTMLElement) {
+            trainerNotice.hidden = !isCourseCertificate;
+        }
+    };
+
     const updatePreview = () => {
         if (
             !(typeSelect instanceof HTMLSelectElement)
@@ -1989,6 +2044,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         const selectedTypeName = option?.dataset.typeName ?? 'Jenis Sertifikat';
         const templateUrl = option?.dataset.templateUrl ?? '';
         const isCourseCertificate = option?.dataset.courseParticipants === 'true';
+        updateCourseAssessmentFields();
         const savedPositions = JSON.parse(option?.dataset.templatePositions ?? '{}');
         updateCertificateNumberPreview();
         const getPositionValue = (value, fallback) => {
@@ -2228,10 +2284,12 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             hideParticipantSuggestions();
             updateParticipants();
             updateTypeFields();
+            syncCourseNameFromLevel();
             updatePreview();
         });
         updateParticipants();
         updateTypeFields();
+        syncCourseNameFromLevel();
         updatePreview();
     }
 
@@ -2249,7 +2307,12 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
     }
     certificateIssuanceForm.querySelectorAll('[data-support-input]').forEach((input) => {
         input.addEventListener('input', updatePreview);
-        input.addEventListener('change', updatePreview);
+        input.addEventListener('change', () => {
+            if (input.dataset.supportKey === 'level') {
+                syncCourseNameFromLevel(true);
+            }
+            updatePreview();
+        });
     });
     window.addEventListener('resize', updatePreview);
 

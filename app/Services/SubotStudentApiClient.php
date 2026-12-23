@@ -7,13 +7,20 @@ use RuntimeException;
 
 class SubotStudentApiClient
 {
+    public function __construct(
+        private SubotApiTokenProvider $oauthTokenProvider
+    ) {}
+
     public function syncAll(SubotStudentIntegrationService $integration): int
     {
         $baseUrl = rtrim((string) config('services.subot.base_url'), '/');
-        $token = (string) config('services.subot.api_token');
+        $usesOAuth = $this->oauthTokenProvider->isConfigured();
+        $token = $usesOAuth
+            ? $this->oauthTokenProvider->accessToken()
+            : (string) config('services.subot.api_token');
 
         if ($baseUrl === '' || $token === '') {
-            throw new RuntimeException('SUBOT_API_BASE_URL dan SUBOT_API_TOKEN harus dikonfigurasi.');
+            throw new RuntimeException('SUBOT_API_BASE_URL dan token API Subot harus dikonfigurasi.');
         }
         if (
             app()->environment('production')
@@ -33,10 +40,7 @@ class SubotStudentApiClient
                 $query['cursor'] = $cursor;
             }
 
-            $response = Http::acceptJson()
-                ->withToken($token)
-                ->timeout(30)
-                ->get($endpoint, $query);
+            $response = $this->requestPage($endpoint, $query, $token, $usesOAuth);
 
             if (! $response->successful()) {
                 throw new RuntimeException(
@@ -82,5 +86,33 @@ class SubotStudentApiClient
         } while ($cursor !== null);
 
         return $syncedCount;
+    }
+
+    private function requestPage(string $endpoint, array $query, string $token, bool $usesOAuth)
+    {
+        $response = Http::acceptJson()
+            ->withToken($token)
+            ->timeout(30)
+            ->get($endpoint, $query);
+
+        if ($usesOAuth && $response->status() === 401) {
+            $this->oauthTokenProvider->forget();
+            $token = $this->oauthTokenProvider->accessToken();
+
+            $response = Http::acceptJson()
+                ->withToken($token)
+                ->timeout(30)
+                ->get($endpoint, $query);
+        }
+
+        if ($response->status() === 401) {
+            throw new RuntimeException('Subot student API menolak bearer token (HTTP 401).');
+        }
+
+        if ($response->status() === 403) {
+            throw new RuntimeException('Subot student API menolak scope bearer token (HTTP 403).');
+        }
+
+        return $response;
     }
 }

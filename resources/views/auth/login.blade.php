@@ -78,6 +78,10 @@
                     <button class="submit-button" type="submit">Masuk</button>
                 </form>
 
+                <a class="subot-sso-button" href="{{ route('subot.sso.redirect') }}">
+                    Masuk melalui Subot
+                </a>
+
                 <p class="login-footer">Akses Khusus Pengelola Internal Sukarobot</p>
             </div>
         </section>

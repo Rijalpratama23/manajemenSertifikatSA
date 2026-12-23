@@ -158,6 +158,11 @@
                         Belum ada data peserta. Tambahkan peserta terlebih dahulu sebelum menerbitkan sertifikat.
                     </div>
                 @endif
+                @if ($hasCourseCertificate && ($courseTrainerLookupError || $courseTrainers->isEmpty()))
+                    <div class="admin-alert admin-alert-error" role="alert" data-course-trainer-notice hidden>
+                        {{ $courseTrainerLookupError ?: 'Tidak ada trainer aktif dengan tanda tangan JPG atau PNG yang dapat diakses dari Manajemen Subot. Pastikan file tanda tangan trainer sudah tersedia.' }}
+                    </div>
+                @endif
                 <form
                     class="certificate-issuance-form"
                     method="POST"
@@ -178,6 +183,8 @@
                             <x-admin.certificate-issuance.details-step
                                 :reissue-certificate="$reissueCertificate"
                                 :issuance-fields-by-type="$issuanceFieldsByType"
+                                :course-trainers="$courseTrainers"
+                                :course-assessment-templates="$courseAssessmentTemplates"
                             />
                         </div>
                         <aside class="certificate-issuance-aside">

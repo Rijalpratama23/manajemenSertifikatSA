@@ -210,7 +210,8 @@ DB_USERNAME=root
 DB_PASSWORD=
 SESSION_DRIVER=file
 CACHE_STORE=file
-QUEUE_CONNECTION=sync
+QUEUE_CONNECTION=database
+CERTIFICATE_PDF_QUEUE_DRIVER=database
 APP_TIMEZONE=Asia/Jakarta
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=          # wajib diisi
@@ -222,17 +223,18 @@ Jalankan migrasi dan seeder, lalu aplikasi:
 php artisan migrate --seed
 php artisan serve        # terminal 1
 npm run dev              # terminal 2
+php artisan queue:work certificate_pdfs --queue=certificate-pdfs --tries=3 --timeout=240 # terminal 3
 ```
 
 Buka `http://127.0.0.1:8000`.
 
-Secara default, PDF mengikuti `QUEUE_CONNECTION`. Pada konfigurasi lokal `sync`, PDF dibuat langsung saat diterbitkan sehingga tidak memerlukan worker. Untuk memproses PDF di latar belakang, atur `QUEUE_CONNECTION=database`, jalankan migrasi antrean, lalu jalankan worker:
+PDF sertifikat diproses melalui antrean database agar proses DomPDF tidak menahan request penerbitan hingga melewati batas waktu PHP. Atur `CERTIFICATE_PDF_QUEUE_DRIVER=database` dan pastikan tabel antrean sudah tersedia melalui migrasi. Worker khusus sertifikat harus selalu berjalan:
 
 ```bash
 php artisan queue:work certificate_pdfs --queue=certificate-pdfs --tries=3 --timeout=240
 ```
 
-Halaman hasil penerbitan akan diperbarui otomatis selama PDF sedang diproses. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
+`composer run dev` juga menjalankan worker tersebut. Halaman hasil penerbitan akan diperbarui otomatis selama PDF sedang diproses. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
 
 ### Konfigurasi integrasi Subot
 
@@ -241,9 +243,31 @@ Atur URL API, token API, dan secret webhook khusus untuk setiap lingkungan. Jang
 ```
 SUBOT_API_BASE_URL=https://subot.example.test
 SUBOT_API_TOKEN=             # Bearer token untuk sinkronisasi awal/berkala
+SUBOT_OAUTH_AUTHORIZATION_URL=https://subot.example.test/oauth/authorize
+SUBOT_OAUTH_TOKEN_URL=https://subot.example.test/oauth/token
+SUBOT_OAUTH_IDENTITY_URL=https://subot.example.test/api/v1/certificate/me
+SUBOT_OAUTH_ISSUER=https://subot.example.test
+SUBOT_SSO_CLIENT_ID=         # Client ID public Authorization Code + PKCE
+SUBOT_SSO_REDIRECT_URI=      # URL callback absolut, misalnya https://sertifikat.example.test/auth/subot/callback
+SUBOT_SSO_SCOPE=sso:profile
+SUBOT_API_OAUTH_CLIENT_ID=   # Client ID Client Credentials
+SUBOT_API_OAUTH_CLIENT_SECRET=# Client secret Client Credentials
+SUBOT_API_OAUTH_SCOPE="certificate:students:read certificate:catalog:read"
 SUBOT_WEBHOOK_SECRET=        # secret HMAC yang sama dengan konfigurasi pengirim di Subot
 SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE=300
 ```
+
+`SUBOT_SSO_REDIRECT_URI` harus sama persis dengan redirect URI yang didaftarkan pada client SSO Subot. Jangan memakai secret SSO sebagai secret API Client Credentials.
+
+Untuk sertifikat Kursus, daftar kriteria berdasarkan level diatur pada `config/course-assessments.php`. Level yang belum dipetakan tidak dapat diterbitkan sebagai sertifikat Kursus. Tanggal tanda tangan diisi terpisah dari tanggal penerbitan dan dicetak pada halaman depan. Daftar trainer aktif yang memiliki tanda tangan JPG/PNG terbaca diambil melalui API sertifikat terautentikasi Manajemen Subot menggunakan `SUBOT_API_BASE_URL` dan `SUBOT_API_TOKEN`. Tanda tangan diambil saat penerbitan dan disalin ke penyimpanan privat aplikasi sertifikat sebagai snapshot; trainer yang tanda tangannya tidak dapat diakses tidak ditampilkan dan tidak dapat digunakan untuk menerbitkan sertifikat.
+
+Pemetaan identitas lokal hanya dibuat oleh operator setelah issuer, subject, dan akun admin diverifikasi:
+
+```bash
+php artisan subot:sso-map-admin "<issuer>" "<subject>" <admin_id>
+```
+
+Command tersebut hanya berjalan pada environment `local`.
 
 Endpoint webhook penerima:
 

@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\ArsipSertifikatController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
+use App\Http\Controllers\Auth\SubotSsoController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\JenisSertifikatController;
 use App\Http\Controllers\PesertaController;
@@ -22,6 +23,10 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthenticatedSessionController::class, 'store'])
         ->middleware('throttle:5,1')
         ->name('login.store');
+    Route::get('/auth/subot/redirect', [SubotSsoController::class, 'redirect'])
+        ->name('subot.sso.redirect');
+    Route::get('/auth/subot/callback', [SubotSsoController::class, 'callback'])
+        ->name('subot.sso.callback');
 });
 
 Route::get('/verifikasi/{token}/pdf', [VerifikasiSertifikatController::class, 'preview'])->name('certificates.verify.pdf');

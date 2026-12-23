@@ -9,8 +9,13 @@ use App\Models\Peserta;
 use App\Models\Sertifikat;
 use App\Models\TemplateSertifikat;
 use App\Services\CertificatePdfService;
+use App\Services\CourseAssessmentCatalog;
+use App\Services\SubotTrainerDirectory;
+use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Facades\Storage;
 use Mockery\MockInterface;
 use Tests\TestCase;
@@ -141,6 +146,320 @@ class CertificateIssuanceTest extends TestCase
         $this->get(route('certificate-issues.create'))->assertRedirect(route('login'));
     }
 
+    public function test_course_assessment_catalog_uses_level_specific_rubrics(): void
+    {
+        $catalog = app(CourseAssessmentCatalog::class);
+        $basicDesign = $catalog->templateForLevel('  basic   desain grafis ');
+        $advancedDesign = $catalog->templateForLevel('Advance Desain Grafis');
+
+        $this->assertSame('Desain Grafis Basic', $basicDesign['title']);
+        $this->assertCount(6, $basicDesign['criteria']);
+        $this->assertSame('Desain Grafis Advance', $advancedDesign['title']);
+        $this->assertCount(8, $advancedDesign['criteria']);
+        $this->assertNull($catalog->templateForLevel('Mblock'));
+    }
+
+    public function test_course_certificate_prestasi_is_a_select_with_fixed_choices(): void
+    {
+        $this->useSubotLevels(['Basic 3']);
+        $this->mock(SubotTrainerDirectory::class, function (MockInterface $mock) {
+            $mock->shouldReceive('availableTrainers')->once()->andReturn(collect([
+                ['id' => 17, 'nama' => 'Trainer Test'],
+            ]));
+        });
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-prestasi-test',
+            'password_hash' => 'password',
+        ]);
+        $type = JenisSertifikat::query()->create([
+            'kode' => '34',
+            'nama_jenis' => 'Kursus',
+            'aktif' => true,
+        ]);
+        TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Kursus',
+            'berkas_desain' => 'certificate-templates/course.png',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('certificate-issues.create'))
+            ->assertOk()
+            ->assertSee('<select', false)
+            ->assertSee('name="data_pendukung[prestasi]"', false)
+            ->assertSee('<option value="Baik"', false)
+            ->assertSee('<option value="Sangat Baik"', false)
+            ->assertSee('Trainer Test')
+            ->assertSee('name="data_pendukung[tanggal_ttd]"', false)
+            ->assertSee('type="date"', false)
+            ->assertSee('data-assessment-level="basic 3"', false)
+            ->assertSeeInOrder([
+                'data-support-key="level"',
+                'data-support-key="tahun_ajaran"',
+                'data-support-key="prestasi"',
+                'data-support-key="nama_kursus"',
+            ], false)
+            ->assertSee('name="penilaian[wiring]"', false);
+    }
+
+    public function test_course_issue_page_explains_when_no_trainer_signature_is_available(): void
+    {
+        $this->useSubotLevels(['Basic 3']);
+        $this->mock(SubotTrainerDirectory::class, function (MockInterface $mock) {
+            $mock->shouldReceive('availableTrainers')->once()->andReturn(collect());
+        });
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-no-trainer-test',
+            'password_hash' => 'password',
+        ]);
+        $type = JenisSertifikat::query()->create([
+            'kode' => '34',
+            'nama_jenis' => 'Kursus',
+            'aktif' => true,
+        ]);
+        TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Kursus',
+            'berkas_desain' => 'certificate-templates/course.png',
+            'aktif' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('certificate-issues.create'))
+            ->assertOk()
+            ->assertSee('Tanda tangan trainer belum tersedia')
+            ->assertSee('Belum ada trainer dengan tanda tangan JPG/PNG yang dapat diakses dari Manajemen Subot.');
+    }
+
+    public function test_course_certificate_saves_level_assessment_and_subot_trainer_snapshot(): void
+    {
+        $this->useSubotLevels(['Basic 3']);
+        Queue::fake();
+        Storage::fake('local');
+        $snapshotAttempts = 0;
+        $this->mock(SubotTrainerDirectory::class, function (MockInterface $mock) use (&$snapshotAttempts) {
+            $mock->shouldReceive('findForIssuance')
+                ->twice()
+                ->with(17)
+                ->andReturn((object) [
+                    'id' => 17,
+                    'nama' => 'Trainer Test',
+                    'ttd' => 'signature.png',
+                ]);
+            $mock->shouldReceive('snapshotSignature')
+                ->twice()
+                ->andReturnUsing(static function () use (&$snapshotAttempts): string {
+                    $snapshotAttempts++;
+
+                    if ($snapshotAttempts === 1) {
+                        throw new \RuntimeException('Subot trainer API mengembalikan HTTP 404.');
+                    }
+
+                    return 'certificate-trainer-signatures/17-snapshot.png';
+                });
+        });
+
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-assessment-test',
+            'password_hash' => 'password',
+        ]);
+        $participant = Peserta::query()->create([
+            'nama' => 'Doni Prasetyo',
+            'nis' => '202500123',
+        ]);
+        $type = JenisSertifikat::query()->create([
+            'kode' => '34',
+            'nama_jenis' => 'Kursus',
+            'aktif' => true,
+        ]);
+        $template = TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Kursus',
+            'berkas_desain' => 'certificate-templates/course.png',
+            'aktif' => true,
+        ]);
+
+        $issuanceData = [
+            'id_peserta' => [$participant->id_peserta],
+            'id_jenis' => $type->id_jenis,
+            'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'KURSUS/2026/0001',
+            'tanggal_terbit' => '2026-12-22',
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-12-22',
+            'trainer_id' => 17,
+            'data_pendukung' => [
+                'nama_kursus' => 'Robotika',
+                'tahun_ajaran' => '2026-2027',
+                'prestasi' => 'Baik',
+                'level' => 'Basic 3',
+                'kota_terbit' => 'Sukabumi',
+                'tanggal_ttd' => '2026-12-20',
+                'penyelenggara' => 'Sukarobot Academy',
+                'nilai' => '',
+            ],
+            'penilaian' => [
+                'wiring' => 'A',
+                'programming' => 'B',
+                'creativity' => 'C',
+                'logic_thinking' => 'A',
+                'problem_solving' => 'B',
+                'presentation_project' => 'A',
+            ],
+        ];
+        $invalidGradeData = $issuanceData;
+        $invalidGradeData['penilaian']['wiring'] = 'Z';
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $invalidGradeData)
+            ->assertSessionHasErrors('penilaian.wiring');
+        $this->assertDatabaseCount('sertifikat', 0);
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $issuanceData)
+            ->assertSessionHasErrors('trainer_id');
+        $this->assertDatabaseCount('sertifikat', 0);
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $issuanceData)
+            ->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
+
+        $certificate = Sertifikat::query()->firstOrFail();
+        $this->assertSame('Basic 3', $certificate->data_pendukung['assessment']['level']);
+        $this->assertSame('2026-12-20', $certificate->data_pendukung['tanggal_ttd']);
+        $this->assertCount(6, $certificate->data_pendukung['assessment']['criteria']);
+        $this->assertSame('A', $certificate->data_pendukung['assessment']['criteria'][0]['grade']);
+        $this->assertSame(17, $certificate->data_pendukung['trainer']['id']);
+        $this->assertSame('Trainer Test', $certificate->data_pendukung['trainer']['name']);
+        $this->assertSame(
+            'certificate-trainer-signatures/17-snapshot.png',
+            $certificate->data_pendukung['trainer']['signature_path'],
+        );
+        Queue::assertPushed(GenerateCertificatePdf::class, 1);
+    }
+
+    public function test_course_certificate_pdf_contains_front_and_assessment_pages(): void
+    {
+        Storage::fake('local');
+        $signature = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/r4sAAAAASUVORK5CYII=');
+        $background = imagecreatetruecolor(2500, 1800);
+        $backgroundColor = imagecolorallocate($background, 245, 245, 245);
+        imagefill($background, 0, 0, $backgroundColor);
+        ob_start();
+        imagepng($background);
+        $largeBackground = ob_get_clean();
+        imagedestroy($background);
+        Storage::disk('local')->put('certificate-templates/course.png', $largeBackground);
+        Storage::disk('local')->put('certificate-trainer-signatures/17-snapshot.png', $signature);
+
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-pdf-test',
+            'password_hash' => 'password',
+        ]);
+        $participant = Peserta::query()->create([
+            'nama' => 'Doni Prasetyo',
+            'nis' => '202500123',
+            'tempat_lahir' => 'Sukabumi',
+            'tanggal_lahir' => '2012-01-02',
+        ]);
+        $type = JenisSertifikat::query()->create([
+            'kode' => '34',
+            'nama_jenis' => 'Kursus',
+            'aktif' => true,
+        ]);
+        $template = TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Kursus',
+            'berkas_desain' => 'certificate-templates/course.png',
+            'aktif' => true,
+        ]);
+        $certificate = Sertifikat::query()->create([
+            'nomor_sertifikat' => 'KURSUS/2026/0099',
+            'token_publik' => str_repeat('a', 64),
+            'kode_verifikasi' => 'ABCDEF123456',
+            'id_peserta' => $participant->id_peserta,
+            'id_jenis' => $type->id_jenis,
+            'id_admin' => $admin->id_admin,
+            'id_template' => $template->id_template,
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-12-22',
+            'tanggal_terbit' => '2026-12-22',
+            'status' => Sertifikat::STATUS_AKTIF,
+            'pdf_status' => Sertifikat::PDF_STATUS_PENDING,
+            'deskripsi' => 'Telah menyelesaikan kursus Robotika.',
+            'data_pendukung' => [
+                'nama_kursus' => 'Robotika',
+                'tahun_ajaran' => '2026-2027',
+                'level' => 'Desain Grafis Advance',
+                'prestasi' => 'Sangat Baik',
+                'kota_terbit' => 'Sukabumi',
+                'tanggal_ttd' => '2026-12-20',
+                'assessment' => [
+                    'level' => 'Desain Grafis Advance',
+                    'criteria' => [
+                        ['key' => 'prinsip_dasar_desain', 'label' => 'Mengaplikasikan Prinsip Dasar Desain', 'grade' => 'A'],
+                        ['key' => 'design_brief', 'label' => 'Menerapkan Design Brief', 'grade' => 'B'],
+                        ['key' => 'software_desain', 'label' => 'Mengoperasikan Perangkat Lunak Desain', 'grade' => 'A'],
+                        ['key' => 'karya_desain', 'label' => 'Menciptakan Karya Desain', 'grade' => 'B'],
+                        ['key' => 'strategi_desain', 'label' => 'Menetapkan Strategi Desain', 'grade' => 'A'],
+                        ['key' => 'konsep_desain', 'label' => 'Menetapkan Konsep Desain', 'grade' => 'B'],
+                        ['key' => 'presentasi_karya', 'label' => 'Mempresentasikan Karya Desain', 'grade' => 'A'],
+                        ['key' => 'prinsip_dasar_desain_ulang', 'label' => 'Mengaplikasikan Prinsip Dasar Desain', 'grade' => 'B'],
+                    ],
+                ],
+                'trainer' => [
+                    'id' => 17,
+                    'name' => 'Trainer Test',
+                    'signature_path' => 'certificate-trainer-signatures/17-snapshot.png',
+                ],
+            ],
+        ])->load(['peserta', 'jenis', 'template']);
+
+        $html = view('certificates.pdf', [
+            'sertifikat' => $certificate,
+            'background' => 'data:image/png;base64,',
+            'qrCode' => 'data:image/png;base64,',
+            'courseCertificate' => true,
+            'trainerSignature' => 'data:image/png;base64,',
+        ])->render();
+        $this->assertStringContainsString('class="participant-identity"', $html);
+        $this->assertStringContainsString('.participant-identity table { margin: 0 auto; border-collapse: collapse; }', $html);
+        $this->assertStringContainsString('.participant-identity td { padding: 0 1.5mm 1.5mm 0; vertical-align: top; text-align: left; }', $html);
+        $this->assertStringContainsString('<td>Nama</td>', $html);
+        $this->assertStringContainsString('<td>Nomor Induk</td>', $html);
+        $this->assertStringContainsString('DAFTAR NILAI', $html);
+        $this->assertStringContainsString('Level Pembelajaran', $html);
+        $this->assertStringContainsString('Nama Kursus', $html);
+        $this->assertStringContainsString('Tempat, Tanggal Lahir', $html);
+        $this->assertStringContainsString('Trainer', $html);
+        $this->assertStringContainsString('<strong>Sangat Baik</strong>', $html);
+        $this->assertStringContainsString('<strong>Desain Grafis Advance</strong>', $html);
+        $this->assertStringContainsString('class="director-name"', $html);
+        $this->assertStringContainsString('text-decoration: underline;', $html);
+        $this->assertStringContainsString('>Japar Sidiq</div>', $html);
+        $this->assertStringContainsString('top: 176.40mm; left: 148.50mm;', $html);
+        $this->assertStringContainsString('Direktur Sukarobot Academy Menyatakan Bahwa :', $html);
+        $this->assertStringContainsString('class="director-title"', $html);
+        $this->assertStringContainsString('Direktur Sukarobot Academy</div>', $html);
+        $this->assertStringContainsString('top: 165.90mm; left: 148.50mm;', $html);
+        $this->assertStringContainsString('No : KURSUS/2026/0099</div>', $html);
+        $this->assertStringNotContainsString('diberikan kepada', $html);
+        $this->assertStringNotContainsString('Nomor: KURSUS/2026/0099', $html);
+        $this->assertStringContainsString('20 Desember 2026', $html);
+        $this->assertStringContainsString('font-family: "Times New Roman", Times, serif;', $html);
+
+        $pdf = app(CertificatePdfService::class)->render($certificate);
+
+        $this->assertStringStartsWith('%PDF-', $pdf);
+        $this->assertStringContainsString('/BaseFont /Times-Roman', $pdf);
+        preg_match_all('/\/Type\s*\/Page\b/', $pdf, $pages);
+        $this->assertCount(2, $pages[0]);
+    }
+
     public function test_manual_certificate_numbers_are_required_unique_and_batch_numbers_need_a_numeric_suffix(): void
     {
         Queue::fake();
@@ -257,6 +576,11 @@ class CertificateIssuanceTest extends TestCase
         $certificate = Sertifikat::query()->firstOrFail();
         $this->assertSame(Sertifikat::PDF_STATUS_COMPLETED, $certificate->pdf_status);
         Storage::disk('local')->assertExists($certificate->berkas_pdf);
+    }
+
+    public function test_certificate_pdf_queue_does_not_inherit_the_sync_default_queue_driver(): void
+    {
+        $this->assertSame('database', config('queue.connections.certificate_pdfs.driver'));
     }
 
     public function test_template_visibility_settings_hide_elements_from_the_certificate_output(): void
@@ -587,5 +911,25 @@ class CertificateIssuanceTest extends TestCase
         ])->assertSessionHasErrors('data_pendukung.nilai');
 
         $this->assertDatabaseCount('sertifikat', 0);
+    }
+
+    private function useSubotLevels(array $levels): void
+    {
+        config([
+            'database.connections.subot' => [
+                'driver' => 'sqlite',
+                'database' => ':memory:',
+                'prefix' => '',
+                'foreign_key_constraints' => false,
+            ],
+        ]);
+        DB::purge('subot');
+        Schema::connection('subot')->create('data_levels', function (Blueprint $table) {
+            $table->string('levels');
+        });
+
+        foreach ($levels as $level) {
+            DB::connection('subot')->table('data_levels')->insert(['levels' => $level]);
+        }
     }
 }

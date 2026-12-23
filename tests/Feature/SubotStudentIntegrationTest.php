@@ -8,6 +8,7 @@ use App\Models\Peserta;
 use App\Services\SubotStudentApiClient;
 use App\Services\SubotStudentIntegrationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -21,6 +22,8 @@ class SubotStudentIntegrationTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        Cache::flush();
 
         config([
             'services.subot.webhook_secret' => $this->secret,
@@ -154,6 +157,9 @@ class SubotStudentIntegrationTest extends TestCase
         config([
             'services.subot.base_url' => 'https://subot.test',
             'services.subot.api_token' => 'test-api-token',
+            'services.subot.api_oauth.token_url' => '',
+            'services.subot.api_oauth.client_id' => '',
+            'services.subot.api_oauth.client_secret' => '',
         ]);
 
         Http::fakeSequence('https://subot.test/api/v1/certificate/students*')

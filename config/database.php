@@ -72,7 +72,7 @@ return [
             'database' => env('SUBOT_DB_DATABASE', 'subotv2'),
             'username' => env('SUBOT_DB_USERNAME', env('DB_USERNAME', 'root')),
             'password' => env('SUBOT_DB_PASSWORD', env('DB_PASSWORD', '')),
-            'unix_socket' => env('SUBOT_DB_SOCKET', ''),
+            'unix_socket' => env('SUBOT_DB_SOC  KET', ''),
             'charset' => env('DB_CHARSET', 'utf8mb4'),
             'collation' => env('DB_COLLATION', 'utf8mb4_unicode_ci'),
             'prefix' => '',
