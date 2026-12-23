@@ -7,9 +7,12 @@ use App\Models\JenisSertifikat;
 use App\Models\Peserta;
 use App\Models\Sertifikat;
 use App\Models\TemplateSertifikat;
-use App\Services\CourseParticipantSyncService;
 use App\Services\CertificateZipService;
+use App\Services\CourseAssessmentCatalog;
+use App\Services\CourseParticipantSyncService;
+use App\Services\SubotTrainerDirectory;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -17,13 +20,17 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Illuminate\Database\QueryException;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 
 class SertifikatController extends Controller
 {
-    public function create(Request $request, CourseParticipantSyncService $courseParticipantSync): View
-    {
+    public function create(
+        Request $request,
+        CourseParticipantSyncService $courseParticipantSync,
+        CourseAssessmentCatalog $assessmentCatalog,
+        SubotTrainerDirectory $trainerDirectory,
+    ): View {
         $courseParticipantSync->sync();
 
         $peserta = Peserta::query()
@@ -53,6 +60,21 @@ class SertifikatController extends Controller
         $issuanceFieldsByType = $jenisSertifikat->mapWithKeys(
             fn (JenisSertifikat $jenis) => [$jenis->kode => $this->issuanceFieldsFor($jenis)],
         )->all();
+        $hasCourseCertificate = collect($issuanceFieldsByType)
+            ->contains(fn (array $schema) => (bool) ($schema['course_certificate'] ?? false));
+        $courseTrainers = collect();
+        $courseTrainerLookupError = null;
+        if ($hasCourseCertificate) {
+            try {
+                $courseTrainers = $trainerDirectory->availableTrainers();
+            } catch (QueryException|RuntimeException $exception) {
+                logger()->error('Gagal memuat trainer dari Manajemen Subot untuk penerbitan sertifikat.', [
+                    'exception' => $exception->getMessage(),
+                ]);
+                $courseTrainerLookupError = 'Data trainer atau folder tanda tangan Manajemen Subot tidak dapat diakses. Penerbitan sertifikat kursus sementara tidak tersedia.';
+            }
+        }
+        $courseAssessmentTemplates = $assessmentCatalog->templatesByLevel();
 
         $validated = $request->validate([
             'ulangi' => [
@@ -100,6 +122,10 @@ class SertifikatController extends Controller
             'peserta',
             'jenisSertifikat',
             'issuanceFieldsByType',
+            'courseTrainers',
+            'courseTrainerLookupError',
+            'hasCourseCertificate',
+            'courseAssessmentTemplates',
             'issuedCertificate',
             'issuedCertificates',
             'issuedBatchReady',
@@ -133,8 +159,11 @@ class SertifikatController extends Controller
         }
     }
 
-    public function store(Request $request): RedirectResponse
-    {
+    public function store(
+        Request $request,
+        CourseAssessmentCatalog $assessmentCatalog,
+        SubotTrainerDirectory $trainerDirectory,
+    ): RedirectResponse {
         if (! is_array($request->input('id_peserta'))) {
             $request->merge(['id_peserta' => [$request->input('id_peserta')]]);
         }
@@ -147,6 +176,9 @@ class SertifikatController extends Controller
         $typeFields = $type ? $this->issuanceFieldsFor($type)['fields'] : [];
         $isCourseCertificate = $type
             && (bool) ($this->issuanceFieldsFor($type)['course_certificate'] ?? false);
+        $assessmentTemplate = $isCourseCertificate
+            ? $assessmentCatalog->templateForLevel((string) $request->input('data_pendukung.level', ''))
+            : null;
         $validator = Validator::make($request->all(), [
             'id_peserta' => ['required', 'array', 'min:1'],
             'id_peserta.*' => ['required', 'integer', 'distinct', Rule::exists('peserta', 'id_peserta')],
@@ -171,13 +203,16 @@ class SertifikatController extends Controller
                 ? ['required', 'array:'.implode(',', array_column($typeFields, 'key'))]
                 : ['nullable', 'array'],
             'deskripsi' => [$isCourseCertificate ? 'nullable' : 'required', 'string', 'max:500'],
+            'trainer_id' => [$isCourseCertificate ? 'required' : 'nullable', 'integer'],
         ]);
         foreach ($typeFields as $field) {
-            $rules = [
-                $field['required'] ? 'required' : 'nullable',
-                'string',
-                'max:150',
-            ];
+            $rules = [$field['required'] ? 'required' : 'nullable'];
+            if (($field['type'] ?? null) === 'date') {
+                $rules[] = 'date';
+            } else {
+                $rules[] = 'string';
+                $rules[] = 'max:150';
+            }
             if (! empty($field['options'])) {
                 $rules[] = Rule::in($field['options']);
             }
@@ -185,7 +220,29 @@ class SertifikatController extends Controller
                 'data_pendukung.'.$field['key'] => $rules,
             ]);
         }
-        $validator->after(function ($validator) use ($request, $isCourseCertificate) {
+        if ($isCourseCertificate && $assessmentTemplate) {
+            $criterionKeys = array_keys($assessmentTemplate['criteria']);
+            $validator->addRules([
+                'penilaian' => ['required', 'array:'.implode(',', $criterionKeys)],
+            ]);
+            foreach ($criterionKeys as $criterionKey) {
+                $validator->addRules([
+                    'penilaian.'.$criterionKey => [
+                        'required',
+                        'string',
+                        Rule::in(array_keys(config('course-assessments.grades', []))),
+                    ],
+                ]);
+            }
+        }
+        $validator->after(function ($validator) use ($request, $isCourseCertificate, $assessmentTemplate) {
+            if ($isCourseCertificate && ! $assessmentTemplate) {
+                $validator->errors()->add(
+                    'data_pendukung.level',
+                    'Format penilaian untuk level kursus ini belum tersedia.',
+                );
+            }
+
             $participants = $request->input('id_peserta', []);
             if (! is_array($participants)) {
                 return;
@@ -277,6 +334,47 @@ class SertifikatController extends Controller
         }
         if ($isCourseCertificate) {
             $support = $validated['data_pendukung'];
+            $trainer = $trainerDirectory->findForIssuance((int) $validated['trainer_id']);
+            if (! $trainer) {
+                return redirect()->route('certificate-issues.create')
+                    ->withErrors([
+                        'trainer_id' => 'Pilih trainer aktif yang memiliki tanda tangan di Manajemen Subot.',
+                    ])
+                    ->withInput();
+            }
+
+            try {
+                $signatureSnapshotPath = $trainerDirectory->snapshotSignature($trainer);
+            } catch (RuntimeException $exception) {
+                logger()->warning('Gagal mengambil tanda tangan trainer dari Manajemen Subot saat penerbitan sertifikat.', [
+                    'trainer_id' => (int) $trainer->id,
+                    'exception' => $exception->getMessage(),
+                ]);
+
+                return redirect()->route('certificate-issues.create')
+                    ->withErrors([
+                        'trainer_id' => 'Tanda tangan trainer tidak dapat diakses dari Manajemen Subot. Pastikan file JPG atau PNG tersedia, lalu muat ulang halaman dan pilih trainer kembali.',
+                    ])
+                    ->withInput();
+            }
+            $assessmentCriteria = [];
+            foreach ($assessmentTemplate['criteria'] as $criterionKey => $criterionLabel) {
+                $assessmentCriteria[] = [
+                    'key' => $criterionKey,
+                    'label' => $criterionLabel,
+                    'grade' => $validated['penilaian'][$criterionKey],
+                ];
+            }
+            $supportValues['assessment'] = [
+                'level' => $support['level'],
+                'template' => $assessmentTemplate['title'],
+                'criteria' => $assessmentCriteria,
+            ];
+            $supportValues['trainer'] = [
+                'id' => (int) $trainer->id,
+                'name' => (string) $trainer->nama,
+                'signature_path' => $signatureSnapshotPath,
+            ];
             $validated['deskripsi'] = sprintf(
                 'Telah menyelesaikan pembelajaran %s tahun %s dengan prestasi %s pada level %s.',
                 $support['nama_kursus'],
@@ -289,7 +387,12 @@ class SertifikatController extends Controller
             trim($validated['nomor_sertifikat']),
             count($validated['id_peserta']),
         );
-        $certificateIds = DB::transaction(function () use ($validated, $supportValues, $legacyValues, $certificateNumbers) {
+        $createCertificates = function () use (
+            $validated,
+            $supportValues,
+            $legacyValues,
+            $certificateNumbers,
+        ) {
             $jenis = JenisSertifikat::query()
                 ->whereKey($validated['id_jenis'])
                 ->where('aktif', true)
@@ -369,7 +472,22 @@ class SertifikatController extends Controller
             }
 
             return $issued;
-        }, attempts: 3);
+        };
+        try {
+            $certificateIds = DB::transaction($createCertificates, attempts: 3);
+        } catch (\Throwable $exception) {
+            if (
+                ! empty($signatureSnapshotPath)
+                && Storage::disk('local')->exists($signatureSnapshotPath)
+                && ! Storage::disk('local')->delete($signatureSnapshotPath)
+            ) {
+                logger()->warning('Gagal membersihkan snapshot tanda tangan setelah penerbitan sertifikat gagal.', [
+                    'path' => $signatureSnapshotPath,
+                ]);
+            }
+
+            throw $exception;
+        }
 
         session()->put('issuedCertificateIds', $certificateIds);
 

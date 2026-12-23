@@ -3811,6 +3811,8 @@ input {
 }
 
 .certificate-template-position-item.is-nama,
+.certificate-template-position-item.is-jabatan_direktur,
+.certificate-template-position-item.is-direktur,
 .certificate-template-position-item.is-identitas,
 .certificate-template-position-item.is-deskripsi,
 .certificate-template-position-item.is-tanggal,
@@ -3835,6 +3837,11 @@ input {
 
 .certificate-template-position-item.is-nama {
     font-weight: 700;
+}
+
+.certificate-template-position-item.is-direktur {
+    font-weight: 700;
+    text-decoration: underline;
 }
 
 .certificate-template-position-item.is-qr {
@@ -4011,6 +4018,8 @@ input {
 .certificate-template-form-preview-canvas .preview-sample-title,
 .certificate-template-form-preview-canvas .preview-sample-given,
 .certificate-template-form-preview-canvas .preview-sample-recipient,
+.certificate-template-form-preview-canvas .preview-sample-director-title,
+.certificate-template-form-preview-canvas .preview-sample-director,
 .certificate-template-form-preview-canvas .preview-sample-identity,
 .certificate-template-form-preview-canvas .preview-sample-description,
 .certificate-template-form-preview-canvas .preview-sample-date,
@@ -4052,6 +4061,18 @@ input {
     color: #1f2937;
     font-size: clamp(16px, 3vw, 28px);
     font-weight: 700;
+}
+
+.preview-sample-director {
+    color: #1f2937;
+    font-size: clamp(10px, 1.5vw, 15px);
+    font-weight: 700;
+    text-decoration: underline;
+}
+
+.preview-sample-director-title {
+    color: #4b5563;
+    font-size: clamp(10px, 1.5vw, 15px);
 }
 
 .preview-sample-description,
@@ -4591,6 +4612,66 @@ input {
 
 .certificate-issuance-support .certificate-issuance-fields-grid {
     row-gap: 9px;
+}
+
+.certificate-course-assessments {
+    display: grid;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.certificate-course-assessment[hidden],
+.certificate-course-assessment-unmapped[hidden] {
+    display: none;
+}
+
+.certificate-course-assessment {
+    min-width: 0;
+    margin: 0;
+    padding: 10px;
+    border: 1px solid #dce8eb;
+    border-radius: 8px;
+}
+
+.certificate-course-assessment legend {
+    padding: 0 5px;
+    color: #34495a;
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.certificate-course-assessment-table-wrap {
+    overflow-x: auto;
+}
+
+.certificate-course-assessment-table {
+    width: 100%;
+    min-width: 440px;
+    border-collapse: collapse;
+    color: #34495a;
+    font-size: 10px;
+}
+
+.certificate-course-assessment-table th,
+.certificate-course-assessment-table td {
+    padding: 6px 8px;
+    border: 1px solid #dce8eb;
+    text-align: left;
+}
+
+.certificate-course-assessment-table th:last-child,
+.certificate-course-assessment-table td:last-child {
+    width: 38%;
+}
+
+.certificate-course-assessment-table select {
+    width: 100%;
+}
+
+.certificate-course-assessment-unmapped {
+    margin: 0;
+    color: #9c4a12;
+    font-size: 11px;
 }
 
 .certificate-issuance-aside {

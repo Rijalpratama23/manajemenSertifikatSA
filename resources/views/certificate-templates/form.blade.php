@@ -169,11 +169,13 @@
                                 >
                                     @switch($key)
                                         @case('judul') SERTIFIKAT @break
-                                        @case('diberikan') diberikan kepada @break
+                                        @case('diberikan') Direktur Sukarobot Academy Menyatakan Bahwa : @break
                                         @case('nama') Nama Peserta @break
+                                        @case('jabatan_direktur') Direktur Sukarobot Academy @break
+                                        @case('direktur') Japar Sidiq @break
                                         @case('identitas') NIS / Nomor Induk: 202600001 @break
                                         @case('foto') 3 × 4 @break
-                                        @case('nomor') Nomor: SA/2026/0001 @break
+                                        @case('nomor') No : SA/2026/0001 @break
                                         @case('deskripsi') Telah menyelesaikan program pelatihan dengan baik @break
                                         @case('tanggal') Periode 1 Nov 2026 – 23 Nov 2026 @break
                                         @case('qr') QR @break
@@ -232,14 +234,16 @@
             <h2 id="template-form-preview-title">Pratinjau Sertifikat</h2>
             <div class="certificate-template-form-preview-canvas" data-template-preview-canvas>
                 <span class="preview-sample-title">SERTIFIKAT</span>
-                <span class="preview-sample-given">diberikan kepada</span>
+                <span class="preview-sample-given">Direktur Sukarobot Academy Menyatakan Bahwa :</span>
                 <span class="preview-sample-recipient">Nama Peserta</span>
+                <span class="preview-sample-director-title">Direktur Sukarobot Academy</span>
+                <span class="preview-sample-director">Japar Sidiq</span>
                 <span class="preview-sample-identity">NIS / Nomor Induk: 202600001</span>
                 <span class="preview-sample-photo">3 × 4</span>
                 <span class="preview-sample-description">Telah menyelesaikan program pelatihan dengan baik</span>
                 <span class="preview-sample-date">Periode 1 Nov 2026 – 23 Nov 2026</span>
                 <span class="preview-sample-qr">QR</span>
-                <span class="preview-sample-number">Nomor: SA/2026/0001</span>
+                <span class="preview-sample-number">No : SA/2026/0001</span>
             </div>
         </dialog>
     </div>

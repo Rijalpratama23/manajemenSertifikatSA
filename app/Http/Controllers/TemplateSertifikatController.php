@@ -303,6 +303,12 @@ class TemplateSertifikatController extends Controller
             'posisi.nama.x' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.nama.y' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.nama.size' => ['nullable', 'numeric', 'between:6,60'],
+            'posisi.direktur.x' => ['nullable', 'numeric', 'between:0,100'],
+            'posisi.direktur.y' => ['nullable', 'numeric', 'between:0,100'],
+            'posisi.direktur.size' => ['nullable', 'numeric', 'between:6,40'],
+            'posisi.jabatan_direktur.x' => ['nullable', 'numeric', 'between:0,100'],
+            'posisi.jabatan_direktur.y' => ['nullable', 'numeric', 'between:0,100'],
+            'posisi.jabatan_direktur.size' => ['nullable', 'numeric', 'between:6,40'],
             'posisi.identitas.x' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.identitas.y' => ['nullable', 'numeric', 'between:0,100'],
             'posisi.identitas.size' => ['nullable', 'numeric', 'between:6,40'],
@@ -342,6 +348,8 @@ class TemplateSertifikatController extends Controller
     {
         return [
             'nama' => ['x' => 50, 'y' => 40, 'size' => 25, 'visible' => true],
+            'jabatan_direktur' => ['x' => 50, 'y' => 79, 'size' => 11, 'visible' => true],
+            'direktur' => ['x' => 50, 'y' => 84, 'size' => 11, 'visible' => true],
             'identitas' => ['x' => 50, 'y' => 47, 'size' => 11, 'visible' => true],
             'foto' => ['x' => 75, 'y' => 77, 'size' => 8.55, 'visible' => true],
             'nomor' => ['x' => 22, 'y' => 86, 'size' => 11, 'visible' => true],
@@ -402,8 +410,10 @@ class TemplateSertifikatController extends Controller
     {
         return [
             'judul' => ['label' => 'Judul Sertifikat', 'color' => 'teal'],
-            'diberikan' => ['label' => 'Diberikan Kepada', 'color' => 'cyan'],
+            'diberikan' => ['label' => 'Pernyataan Direktur', 'color' => 'cyan'],
             'nama' => ['label' => 'Nama Peserta', 'color' => 'gold'],
+            'jabatan_direktur' => ['label' => 'Jabatan Direktur', 'color' => 'gold'],
+            'direktur' => ['label' => 'Nama Direktur', 'color' => 'gold'],
             'identitas' => ['label' => 'NIS / Nomor Induk Peserta', 'color' => 'green'],
             'foto' => ['label' => 'Area Foto 3 × 4 (Kursus)', 'color' => 'purple'],
             'nomor' => ['label' => 'Nomor Sertifikat', 'color' => 'green'],

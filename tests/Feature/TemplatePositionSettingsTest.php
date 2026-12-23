@@ -28,7 +28,8 @@ class TemplatePositionSettingsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('certificate-templates.create', ['jenis' => $type->id_jenis]))
             ->assertOk()
-            ->assertSee('name="posisi[tanggal][y]" value="74"', false);
+            ->assertSee('name="posisi[tanggal][y]" value="74"', false)
+            ->assertSee('name="posisi[jabatan_direktur][y]" value="79"', false);
     }
 
     public function test_position_settings_accept_decimal_commas_and_keep_hidden_element_coordinates(): void
@@ -59,6 +60,11 @@ class TemplatePositionSettingsTest extends TestCase
             ->assertOk()
             ->assertSee('NIS / Nomor Induk Peserta')
             ->assertSee('posisi[identitas][x]', false)
+            ->assertSee('Nama Direktur')
+            ->assertSee('posisi[direktur][x]', false)
+            ->assertSee('Jabatan Direktur')
+            ->assertSee('posisi[jabatan_direktur][x]', false)
+            ->assertSee('Japar Sidiq')
             ->assertSee('Area Foto 3 × 4 (Kursus)')
             ->assertSee('posisi[foto][x]', false);
 
@@ -68,8 +74,14 @@ class TemplatePositionSettingsTest extends TestCase
             ->assertSee('type="text" inputmode="decimal"', false)
             ->assertSee('NIS / Nomor Induk Peserta')
             ->assertSee('posisi[identitas][x]', false)
+            ->assertSee('Nama Direktur')
+            ->assertSee('posisi[direktur][x]', false)
+            ->assertSee('Jabatan Direktur')
+            ->assertSee('posisi[jabatan_direktur][x]', false)
+            ->assertSee('Japar Sidiq')
+            ->assertSee('Direktur Sukarobot Academy Menyatakan Bahwa :')
+            ->assertSee('No : SA/2026/0001')
             ->assertSee('Periode 1 Nov 2026 – 23 Nov 2026')
-            ->assertDontSee('Direktur Sukarobot Academy')
             ->assertDontSee('preview-sample-organization', false)
             ->assertDontSee('preview-sample-signature', false);
 
@@ -90,6 +102,18 @@ class TemplatePositionSettingsTest extends TestCase
                     'size' => '12',
                     'visible' => '0',
                 ],
+                'direktur' => [
+                    'x' => '52,3',
+                    'y' => '85,4',
+                    'size' => '12,5',
+                    'visible' => '1',
+                ],
+                'jabatan_direktur' => [
+                    'x' => '50,5',
+                    'y' => '79,5',
+                    'size' => '11',
+                    'visible' => '1',
+                ],
                 'foto' => [
                     'x' => '70,2',
                     'y' => '75,5',
@@ -106,6 +130,14 @@ class TemplatePositionSettingsTest extends TestCase
         $this->assertSame(54.5, $position['identitas']['x']);
         $this->assertSame(51.2, $position['identitas']['y']);
         $this->assertFalse($position['identitas']['visible']);
+        $this->assertSame(52.3, $position['direktur']['x']);
+        $this->assertSame(85.4, $position['direktur']['y']);
+        $this->assertSame(12.5, $position['direktur']['size']);
+        $this->assertTrue($position['direktur']['visible']);
+        $this->assertSame(50.5, $position['jabatan_direktur']['x']);
+        $this->assertSame(79.5, $position['jabatan_direktur']['y']);
+        $this->assertSame(11, $position['jabatan_direktur']['size']);
+        $this->assertTrue($position['jabatan_direktur']['visible']);
         $this->assertSame(70.2, $position['foto']['x']);
         $this->assertSame(75.5, $position['foto']['y']);
         $this->assertSame(10.5, $position['foto']['size']);
