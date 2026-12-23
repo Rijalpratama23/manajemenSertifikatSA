@@ -31,7 +31,7 @@ class GenerateCertificatePdf implements ShouldQueue
         $certificate = Sertifikat::query()
             ->with(['peserta', 'jenis', 'template'])
             ->findOrFail($this->certificateId);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
 
         if (
             $certificate->pdf_status === Sertifikat::PDF_STATUS_COMPLETED

@@ -105,7 +105,8 @@ class SertifikatController extends Controller
             && $issuedCertificates->every(fn (Sertifikat $certificate) => (
                 $certificate->pdf_status === Sertifikat::PDF_STATUS_COMPLETED
                 && $certificate->berkas_pdf
-                && Storage::disk('local')->exists($certificate->berkas_pdf)
+                && Storage::disk(config('certificate-issuance.pdf_disk', 'local'))
+                    ->exists($certificate->berkas_pdf)
             ));
         $pendingPdfStatuses = [
             Sertifikat::PDF_STATUS_PENDING,
@@ -526,7 +527,7 @@ class SertifikatController extends Controller
     public function download(Sertifikat $sertifikat)
     {
         abort_unless($sertifikat->berkas_pdf, 404);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
         $filename = $this->certificateFilename($sertifikat);
@@ -537,15 +538,20 @@ class SertifikatController extends Controller
     public function preview(Sertifikat $sertifikat)
     {
         abort_unless($sertifikat->berkas_pdf, 404);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
         $filename = $this->certificateFilename($sertifikat);
 
-        return response()->file($disk->path($sertifikat->berkas_pdf), [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
-        ]);
+        return $disk->response(
+            $sertifikat->berkas_pdf,
+            $filename,
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            ],
+            'inline',
+        );
     }
 
     private function certificateFilename(Sertifikat $sertifikat): string

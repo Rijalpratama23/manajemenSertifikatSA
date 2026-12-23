@@ -5,7 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Sertifikat;
 use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Storage;
-use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class VerifikasiSertifikatController extends Controller
 {
@@ -20,30 +20,37 @@ class VerifikasiSertifikatController extends Controller
             ->firstOrFail();
         $hasPdf = $sertifikat->isAktif()
             && $sertifikat->berkas_pdf
-            && Storage::disk('local')->exists($sertifikat->berkas_pdf);
+            && Storage::disk(config('certificate-issuance.pdf_disk', 'local'))
+                ->exists($sertifikat->berkas_pdf);
 
         return view('certificates.verify', compact('sertifikat', 'hasPdf'));
     }
 
-    public function preview(string $token): BinaryFileResponse
+    public function preview(string $token): StreamedResponse
     {
         $sertifikat = $this->findActiveCertificate($token);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
+        $filename = $this->filename($sertifikat);
 
-        return response()->file($disk->path($sertifikat->berkas_pdf), [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.$this->filename($sertifikat).'"',
-        ]);
+        return $disk->response(
+            $sertifikat->berkas_pdf,
+            $filename,
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            ],
+            'inline',
+        );
     }
 
-    public function download(string $token): BinaryFileResponse
+    public function download(string $token): StreamedResponse
     {
         $sertifikat = $this->findActiveCertificate($token);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
-        return response()->download($disk->path($sertifikat->berkas_pdf), $this->filename($sertifikat));
+        return $disk->download($sertifikat->berkas_pdf, $this->filename($sertifikat));
     }
 
     private function findActiveCertificate(string $token): Sertifikat

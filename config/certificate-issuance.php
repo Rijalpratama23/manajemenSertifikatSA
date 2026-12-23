@@ -1,6 +1,7 @@
 <?php
 
 return [
+    'pdf_disk' => env('CERTIFICATE_PDF_DISK', 'local'),
     'types' => [
         'MAG' => [
             'title' => 'Data magang',

@@ -28,6 +28,8 @@ class CertificateIssuanceTest extends TestCase
     public function test_admin_can_issue_certificate_and_download_its_private_pdf(): void
     {
         Storage::fake('local');
+        config(['certificate-issuance.pdf_disk' => 'certificate-pdfs']);
+        Storage::fake('certificate-pdfs');
         Queue::fake();
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',
@@ -104,7 +106,7 @@ class CertificateIssuanceTest extends TestCase
             ->handle(app(CertificatePdfService::class));
         $certificate->refresh();
         $this->assertSame(Sertifikat::PDF_STATUS_COMPLETED, $certificate->pdf_status);
-        Storage::disk('local')->assertExists($certificate->berkas_pdf);
+        Storage::disk('certificate-pdfs')->assertExists($certificate->berkas_pdf);
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.create', ['batch' => 1]))
@@ -732,6 +734,8 @@ class CertificateIssuanceTest extends TestCase
     public function test_admin_can_issue_certificates_to_multiple_selected_participants(): void
     {
         Storage::fake('local');
+        config(['certificate-issuance.pdf_disk' => 'certificate-pdfs']);
+        Storage::fake('certificate-pdfs');
         Queue::fake();
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',

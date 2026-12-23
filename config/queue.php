@@ -45,7 +45,10 @@ return [
         ],
 
         'certificate_pdfs' => [
-            'driver' => env('CERTIFICATE_PDF_QUEUE_DRIVER', 'database'),
+            'driver' => env(
+                'CERTIFICATE_PDF_QUEUE_DRIVER',
+                'database',
+            ),
             'connection' => env('DB_QUEUE_CONNECTION'),
             'table' => env('DB_QUEUE_TABLE', 'jobs'),
             'queue' => 'certificate-pdfs',
