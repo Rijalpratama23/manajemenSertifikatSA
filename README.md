@@ -227,13 +227,13 @@ composer run dev
 
 Buka `http://127.0.0.1:8000`.
 
-Perintah `composer run dev` menjalankan server, Vite, log, dan worker antrean PDF sekaligus. PDF diproses di latar belakang agar request penerbitan beberapa sertifikat tidak melewati batas waktu PHP. Jika server dijalankan secara manual, worker sertifikat juga harus dijalankan di terminal terpisah:
+Perintah `composer run dev` menjalankan server, Vite, log, dan worker antrean PDF sekaligus. Halaman hasil penerbitan juga otomatis menjalankan satu job PDF per request dan memperbarui status hingga semua PDF siap, sehingga pemrosesan tetap berjalan saat aplikasi lokal hanya dijalankan dengan `php artisan serve`. Worker sertifikat dapat dijalankan di terminal terpisah bila server dijalankan manual atau antrean ingin diproses di latar belakang:
 
 ```bash
 php artisan queue:work certificate_pdfs --queue=certificate-pdfs --tries=3 --timeout=240
 ```
 
-Untuk hosting, gunakan antrean database dengan `CERTIFICATE_PDF_QUEUE_DRIVER=database` dan jalankan worker sebagai proses layanan yang selalu aktif. Halaman hasil penerbitan akan diperbarui otomatis selama PDF sedang diproses. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
+Untuk hosting, gunakan antrean database dengan `CERTIFICATE_PDF_QUEUE_DRIVER=database` dan jalankan worker sebagai proses layanan yang selalu aktif. Halaman hasil penerbitan juga memproses antrean satu per satu selama masih terbuka. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
 
 PDF memakai disk terpisah dari antrean. Untuk pengembangan, biarkan `CERTIFICATE_PDF_DISK=local`. Saat memakai object storage S3-compatible, ubah ke `CERTIFICATE_PDF_DISK=s3` dan isi kredensial serta bucket `AWS_*`; bucket dikonfigurasi privat. Sebelum berpindah disk, salin PDF yang sudah terbit ke disk tujuan dengan mempertahankan object key yang tersimpan di kolom `berkas_pdf`.
 

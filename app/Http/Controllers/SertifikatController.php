@@ -13,8 +13,10 @@ use App\Services\CourseParticipantSyncService;
 use App\Services\SubotTrainerDirectory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -158,6 +160,66 @@ class SertifikatController extends Controller
             return redirect()->route('certificate-issues.create', ['batch' => 1])
                 ->withErrors($exception->errors());
         }
+    }
+
+    public function processPendingPdf(): JsonResponse
+    {
+        $certificateIds = session('issuedCertificateIds', []);
+        if (! is_array($certificateIds) || $certificateIds === []) {
+            return response()->json(['pending' => false]);
+        }
+
+        $pendingStatuses = [
+            Sertifikat::PDF_STATUS_PENDING,
+            Sertifikat::PDF_STATUS_PROCESSING,
+        ];
+        $pendingCount = fn (): int => Sertifikat::query()
+            ->whereIn('id_sertifikat', $certificateIds)
+            ->whereIn('pdf_status', $pendingStatuses)
+            ->count();
+
+        if ($pendingCount() === 0) {
+            return response()->json(['pending' => false]);
+        }
+
+        $queueConfig = config('queue.connections.certificate_pdfs');
+        $queueConnection = $queueConfig['connection'] ?? null;
+        $queueTable = $queueConfig['table'] ?? 'jobs';
+        $queueName = $queueConfig['queue'] ?? 'certificate-pdfs';
+        $hasQueuedJobs = DB::connection($queueConnection)
+            ->table($queueTable)
+            ->where('queue', $queueName)
+            ->exists();
+
+        if (! $hasQueuedJobs) {
+            $certificate = Sertifikat::query()
+                ->whereIn('id_sertifikat', $certificateIds)
+                ->whereIn('pdf_status', $pendingStatuses)
+                ->orderBy('id_sertifikat')
+                ->first();
+
+            if ($certificate) {
+                GenerateCertificatePdf::dispatch($certificate->getKey())
+                    ->onConnection('certificate_pdfs')
+                    ->onQueue('certificate-pdfs')
+                    ->beforeCommit();
+            }
+        }
+
+        $pendingBefore = $pendingCount();
+        Artisan::call('queue:work', [
+            'connection' => 'certificate_pdfs',
+            '--queue' => 'certificate-pdfs',
+            '--once' => true,
+            '--tries' => 3,
+            '--timeout' => 240,
+        ]);
+        $pendingAfter = $pendingCount();
+
+        return response()->json([
+            'pending' => $pendingAfter > 0,
+            'processed' => $pendingAfter < $pendingBefore,
+        ]);
     }
 
     public function store(

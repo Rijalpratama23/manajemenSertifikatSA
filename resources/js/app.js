@@ -1,7 +1,45 @@
 import './bootstrap';
 
-if (document.querySelector('[data-pdf-status-pending]')) {
-    window.setTimeout(() => window.location.reload(), 5000);
+const pendingPdfPage = document.querySelector('[data-pdf-status-pending]');
+if (pendingPdfPage instanceof HTMLElement) {
+    const processUrl = pendingPdfPage.dataset.pdfProcessUrl;
+    const csrfToken = pendingPdfPage.dataset.csrfToken;
+    const processStatus = pendingPdfPage.querySelector('[data-pdf-process-status]');
+
+    const processNextPdf = async () => {
+        try {
+            const response = await fetch(processUrl, {
+                method: 'POST',
+                headers: {
+                    Accept: 'application/json',
+                    'X-CSRF-TOKEN': csrfToken,
+                    'X-Requested-With': 'XMLHttpRequest',
+                },
+                credentials: 'same-origin',
+            });
+
+            if (!response.ok) {
+                throw new Error(`PDF queue worker returned HTTP ${response.status}`);
+            }
+
+            const result = await response.json();
+            if (result.pending) {
+                window.setTimeout(processNextPdf, result.processed ? 500 : 5000);
+            } else {
+                window.location.reload();
+            }
+        } catch (error) {
+            console.error('Gagal memproses antrean PDF sertifikat.', error);
+            if (processStatus instanceof HTMLElement) {
+                processStatus.textContent = 'PDF belum dapat diproses. Sistem akan mencoba kembali secara otomatis.';
+            }
+            window.setTimeout(processNextPdf, 5000);
+        }
+    };
+
+    if (processUrl && csrfToken) {
+        void processNextPdf();
+    }
 }
 
 const setupAjaxSearch = (selectors, failureMessage) => {

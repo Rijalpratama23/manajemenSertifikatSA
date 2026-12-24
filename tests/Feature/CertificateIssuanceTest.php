@@ -434,10 +434,20 @@ class CertificateIssuanceTest extends TestCase
         $this->assertStringContainsString('<td>Nama</td>', $html);
         $this->assertStringContainsString('<td>Nomor Induk</td>', $html);
         $this->assertStringContainsString('DAFTAR NILAI', $html);
-        $this->assertStringContainsString('Level Pembelajaran', $html);
-        $this->assertStringContainsString('Nama Kursus', $html);
-        $this->assertStringContainsString('Tempat, Tanggal Lahir', $html);
+        $this->assertStringContainsString('.course-assessment-identity { position: absolute; top: 22mm; left: 11.5%; width: 42%; border-collapse: collapse; font-size: 12pt; font-weight: bold; }', $html);
+        $this->assertStringContainsString('.course-assessment-table { position: absolute; top: 62mm; left: 11.5%; width: 78%; border-collapse: collapse; table-layout: fixed; }', $html);
+        $this->assertStringContainsString('.course-assessment-signatures { position: absolute; top: 141mm; left: 11.5%; width: 78%; height: 32mm; border-collapse: collapse; text-align: center; }', $html);
+        $this->assertStringContainsString('.course-assessment-signatures td { width: 50%; height: 32mm; padding: 0 2mm 1mm; vertical-align: bottom; }', $html);
+        $this->assertStringContainsString('.course-assessment-student-signature { position: relative; left: -30mm; }', $html);
+        $this->assertStringContainsString('.course-assessment-trainer-signature { position: relative; left: 30mm; }', $html);
+        $this->assertStringContainsString('.course-assessment-signature-image { display: block; width: 34mm; height: 13mm; margin: 0 auto; object-fit: contain; }', $html);
+        $this->assertStringContainsString('.course-assessment-signature-role { display: block; margin-top: 0.5mm; line-height: 1.1; }', $html);
+        $this->assertStringContainsString('class="course-assessment-signature-name"', $html);
         $this->assertStringContainsString('Trainer', $html);
+        $this->assertStringNotContainsString('Level Pembelajaran', $html);
+        $this->assertStringNotContainsString('Tempat, Tanggal Lahir', $html);
+        $this->assertStringNotContainsString('Standar Nilai:', $html);
+        $this->assertStringNotContainsString('FORMAT PENILAIAN SERTIFIKAT KELULUSAN', $html);
         $this->assertStringContainsString('<strong>Sangat Baik</strong>', $html);
         $this->assertStringContainsString('<strong>Desain Grafis Advance</strong>', $html);
         $this->assertStringContainsString('class="director-name"', $html);
@@ -736,7 +746,6 @@ class CertificateIssuanceTest extends TestCase
         Storage::fake('local');
         config(['certificate-issuance.pdf_disk' => 'certificate-pdfs']);
         Storage::fake('certificate-pdfs');
-        Queue::fake();
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',
             'username' => 'admin-batch-test',
@@ -795,8 +804,7 @@ class CertificateIssuanceTest extends TestCase
         $this->assertSame(Sertifikat::PDF_STATUS_PENDING, $certificates[0]->pdf_status);
         $this->assertSame(Sertifikat::PDF_STATUS_PENDING, $certificates[1]->pdf_status);
         $this->assertSame(10, $certificates->count());
-        Queue::assertPushedOn('certificate-pdfs', GenerateCertificatePdf::class);
-        Queue::assertPushed(GenerateCertificatePdf::class, 10);
+        $this->assertDatabaseCount('jobs', 10);
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.create', ['batch' => 1]))
@@ -818,9 +826,22 @@ class CertificateIssuanceTest extends TestCase
             $this->mock(CertificatePdfService::class, function (MockInterface $mock) {
                 $mock->shouldReceive('render')->times(10)->andReturn('%PDF-test');
             });
-            foreach (Queue::pushed(GenerateCertificatePdf::class) as $job) {
-                $job->handle(app(CertificatePdfService::class));
+            $missingPdfJob = DB::table('jobs')
+                ->where('queue', 'certificate-pdfs')
+                ->orderBy('id')
+                ->first();
+            DB::table('jobs')->where('id', $missingPdfJob->id)->delete();
+
+            for ($index = 0; $index < 10; $index++) {
+                $this->actingAs($admin)
+                    ->post(route('certificate-issues.process-pending-pdf'))
+                    ->assertOk()
+                    ->assertJson([
+                        'pending' => $index < 9,
+                        'processed' => true,
+                    ]);
             }
+            $this->assertDatabaseCount('jobs', 0);
 
             $this->actingAs($admin)
                 ->get(route('certificate-issues.create', ['batch' => 1]))
