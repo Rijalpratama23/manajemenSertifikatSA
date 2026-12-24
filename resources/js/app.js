@@ -1523,8 +1523,12 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             const selectedParticipants = certificateIssuanceForm.querySelectorAll('[data-issuance-participant-row] input:checked');
             const participantNames = Array.from(selectedParticipants, (checkbox) => checkbox.dataset.participantName);
             const numberInput = certificateIssuanceForm.querySelector('[data-issuance-number]');
+            const issueDateInput = certificateIssuanceForm.querySelector('[data-issuance-date]');
+            const issueYear = issueDateInput instanceof HTMLInputElement
+                ? issueDateInput.value.slice(0, 4)
+                : '';
             const numbers = numberInput instanceof HTMLInputElement
-                ? getCertificateNumberSeries(numberInput.value.trim(), participantNames.length)
+                ? getCertificateNumberSeries(numberInput.value.trim(), participantNames.length, issueYear)
                 : null;
 
             confirmParticipant.textContent = participantNames.length
@@ -1623,33 +1627,37 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         deskripsi: (180 / 297) * 100,
         tanggal: (180 / 297) * 100,
     };
-    const incrementNumberSuffix = (suffix, increment) => {
-        const digits = suffix.split('').map(Number);
-        let carry = increment;
-        for (let index = digits.length - 1; index >= 0 && carry > 0; index -= 1) {
-            const value = digits[index] + (carry % 10);
-            digits[index] = value % 10;
-            carry = Math.floor(carry / 10) + Math.floor(value / 10);
-        }
-
-        return `${carry > 0 ? carry : ''}${digits.join('')}`.padStart(suffix.length, '0');
-    };
-    const getCertificateNumberSeries = (startingNumber, count) => {
+    const getCertificateNumberSeries = (startingNumber, count, issueYear = '') => {
         if (!startingNumber || count < 1) {
             return [];
         }
+        const normalizedYear = /^\d{4}$/.test(issueYear) ? issueYear : '';
+        const normalizedNumber = normalizedYear
+            ? startingNumber.replace(/(?<!\d)(?:19|20)\d{2}(?!\d)/g, normalizedYear)
+            : startingNumber;
         if (count === 1) {
-            return [startingNumber];
+            return [normalizedNumber];
         }
 
-        const match = startingNumber.match(/^(.*?)(\d+)$/);
-        if (!match) {
+        const matches = Array.from(normalizedNumber.matchAll(/\d+/g));
+        const sequenceMatch = matches.find((match) => {
+            const suffix = match[0];
+            return !/^(?:19|20)\d{2}$/.test(suffix);
+        });
+        if (!sequenceMatch) {
             return null;
         }
 
+        const suffix = sequenceMatch[0];
+        const suffixOffset = sequenceMatch.index;
+        const incrementNumber = (increment) => {
+            const start = Number.parseInt(suffix.replace(/^0+/, '') || '0', 10);
+            return `${start + increment}`.padStart(suffix.length, '0');
+        };
+
         return Array.from(
             { length: count },
-            (_, index) => `${match[1]}${incrementNumberSuffix(match[2], index)}`,
+            (_, index) => `${normalizedNumber.slice(0, suffixOffset)}${incrementNumber(index)}${normalizedNumber.slice(suffixOffset + suffix.length)}`,
         );
     };
     const updateCertificateNumberPreview = () => {
@@ -1668,7 +1676,10 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         );
         const count = selectedParticipants.length;
         const startingNumber = certificateNumberInput.value.trim();
-        const numbers = getCertificateNumberSeries(startingNumber, count);
+        const issueYear = issuanceDate instanceof HTMLInputElement
+            ? issuanceDate.value.slice(0, 4)
+            : '';
+        const numbers = getCertificateNumberSeries(startingNumber, count, issueYear);
         const requiresSequenceSuffix = count > 1 && Boolean(startingNumber);
         certificateNumberInput.setCustomValidity(
             requiresSequenceSuffix && numbers === null
@@ -1681,7 +1692,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         }
         if (certificateNumberHint instanceof HTMLElement) {
             certificateNumberHint.textContent = count > 1
-                ? 'Angka terakhir akan dinaikkan berurutan sesuai jumlah peserta yang dipilih.'
+                ? 'Angka urut akan dinaikkan berurutan; tahun otomatis mengikuti tanggal terbit.'
                 : 'Masukkan nomor lengkap yang akan diterbitkan.';
         }
 

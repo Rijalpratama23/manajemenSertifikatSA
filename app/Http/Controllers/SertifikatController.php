@@ -343,16 +343,18 @@ class SertifikatController extends Controller
             if ($number === '') {
                 return;
             }
-            if (! preg_match('/^(.*?)(\d+)$/D', $number, $matches)) {
+            $issueYear = substr(trim((string) $request->input('tanggal_terbit', '')), 0, 4);
+            $sequence = $this->certificateNumberSequenceDetails($number, $issueYear);
+            if (! $sequence) {
                 $validator->errors()->add(
                     'nomor_sertifikat',
-                    'Nomor awal untuk penerbitan beberapa peserta harus diakhiri angka.',
+                    'Nomor awal batch harus memiliki angka urut selain tahun.',
                 );
 
                 return;
             }
 
-            $numericSuffix = ltrim($matches[2], '0') ?: '0';
+            $numericSuffix = ltrim($sequence['suffix'], '0') ?: '0';
             $startNumber = filter_var($numericSuffix, FILTER_VALIDATE_INT);
             $lastIncrement = count($participants) - 1;
             if ($startNumber === false || $startNumber > PHP_INT_MAX - $lastIncrement) {
@@ -366,11 +368,17 @@ class SertifikatController extends Controller
 
             $lastSuffix = str_pad(
                 (string) ($startNumber + $lastIncrement),
-                strlen($matches[2]),
+                strlen($sequence['suffix']),
                 '0',
                 STR_PAD_LEFT,
             );
-            if (strlen($matches[1].$lastSuffix) > 50) {
+            $lastNumber = substr_replace(
+                $sequence['normalized_number'],
+                $lastSuffix,
+                $sequence['suffix_offset'],
+                strlen($sequence['suffix']),
+            );
+            if (strlen($lastNumber) > 50) {
                 $validator->errors()->add(
                     'nomor_sertifikat',
                     'Nomor sertifikat batch melebihi 50 karakter.',
@@ -449,6 +457,7 @@ class SertifikatController extends Controller
         $certificateNumbers = $this->certificateNumberSeries(
             trim($validated['nomor_sertifikat']),
             count($validated['id_peserta']),
+            substr($validated['tanggal_terbit'], 0, 4),
         );
         $createCertificates = function () use (
             $validated,
@@ -560,30 +569,73 @@ class SertifikatController extends Controller
                 : count($certificateIds).' sertifikat berhasil diterbitkan.');
     }
 
-    private function certificateNumberSeries(string $startingNumber, int $count): array
+    private function certificateNumberSeries(string $startingNumber, int $count, ?string $issueYear = null): array
     {
         if ($count === 1) {
-            return [$startingNumber];
+            $issueYear = $issueYear ?: now()->format('Y');
+            $normalized = $this->normalizeCertificateNumberYear($startingNumber, $issueYear);
+            return [$normalized];
         }
 
-        if (! preg_match('/^(.*?)(\d+)$/D', $startingNumber, $matches)) {
+        $issueYear = $issueYear ?: now()->format('Y');
+        $sequence = $this->certificateNumberSequenceDetails($startingNumber, $issueYear);
+        if (! $sequence) {
             throw ValidationException::withMessages([
-                'nomor_sertifikat' => 'Nomor awal untuk penerbitan beberapa peserta harus diakhiri angka.',
+                'nomor_sertifikat' => 'Nomor awal batch harus memiliki angka urut selain tahun.',
             ]);
         }
-        $prefix = $matches[1];
-        $suffix = $matches[2];
+        $suffix = $sequence['suffix'];
         $start = (int) (ltrim($suffix, '0') ?: '0');
 
         return array_map(
-            fn (int $offset): string => $prefix.str_pad(
-                (string) ($start + $offset),
+            fn (int $offset): string => substr_replace(
+                $sequence['normalized_number'],
+                str_pad(
+                    (string) ($start + $offset),
+                    strlen($suffix),
+                    '0',
+                    STR_PAD_LEFT,
+                ),
+                $sequence['suffix_offset'],
                 strlen($suffix),
-                '0',
-                STR_PAD_LEFT,
             ),
             range(0, $count - 1),
         );
+    }
+
+    private function normalizeCertificateNumberYear(string $number, string $issueYear): string
+    {
+        if (! preg_match('/^\d{4}$/', $issueYear)) {
+            return $number;
+        }
+
+        return preg_replace(
+            '/(?<!\d)(?:19|20)\d{2}(?!\d)/',
+            $issueYear,
+            $number,
+        ) ?? $number;
+    }
+
+    private function certificateNumberSequenceDetails(string $number, string $issueYear): ?array
+    {
+        $normalized = $this->normalizeCertificateNumberYear($number, $issueYear);
+        if (! preg_match_all('/\d+/', $normalized, $matches, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+
+        foreach ($matches[0] as [$suffix, $offset]) {
+            if (preg_match('/^(?:19|20)\d{2}$/', $suffix) && strlen($suffix) === 4) {
+                continue;
+            }
+
+            return [
+                'suffix' => $suffix,
+                'suffix_offset' => $offset,
+                'normalized_number' => $normalized,
+            ];
+        }
+
+        return null;
     }
 
     public function download(Sertifikat $sertifikat)

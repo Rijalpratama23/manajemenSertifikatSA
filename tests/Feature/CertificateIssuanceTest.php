@@ -781,8 +781,8 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => $participants->pluck('id_peserta')->all(),
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
-            'nomor_sertifikat' => 'MAGANG/2026/0100',
-            'tanggal_terbit' => '2026-10-28',
+            'nomor_sertifikat' => '0150-B-02/SUKAROBOT/2027',
+            'tanggal_terbit' => '2025-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',
             'data_pendukung' => [
@@ -796,9 +796,9 @@ class CertificateIssuanceTest extends TestCase
         $response->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
         $this->assertDatabaseCount('sertifikat', 10);
         $certificates = Sertifikat::query()->orderBy('id_sertifikat')->get();
-        $this->assertSame('MAGANG/2026/0100', $certificates[0]->nomor_sertifikat);
-        $this->assertSame('MAGANG/2026/0101', $certificates[1]->nomor_sertifikat);
-        $this->assertSame('MAGANG/2026/0109', $certificates[9]->nomor_sertifikat);
+        $this->assertSame('0150-B-02/SUKAROBOT/2025', $certificates[0]->nomor_sertifikat);
+        $this->assertSame('0151-B-02/SUKAROBOT/2025', $certificates[1]->nomor_sertifikat);
+        $this->assertSame('0159-B-02/SUKAROBOT/2025', $certificates[9]->nomor_sertifikat);
         $this->assertSame('Telah menyelesaikan program magang.', $certificates[0]->deskripsi);
         $this->assertSame('Telah menyelesaikan program magang.', $certificates[1]->deskripsi);
         $this->assertSame(Sertifikat::PDF_STATUS_PENDING, $certificates[0]->pdf_status);
@@ -858,7 +858,7 @@ class CertificateIssuanceTest extends TestCase
                 $archive = new ZipArchive;
                 self::assertTrue($archive->open($archivePath));
                 self::assertSame(10, $archive->numFiles);
-                self::assertSame('MAGANG-2026-0100.pdf', $archive->getNameIndex(0));
+                self::assertSame('0150-B-02-SUKAROBOT-2025.pdf', $archive->getNameIndex(0));
                 $archive->close();
             } finally {
                 if (is_file($archivePath)) {
