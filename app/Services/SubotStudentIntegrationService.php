@@ -41,6 +41,8 @@ class SubotStudentIntegrationService
 
     public function syncStudent(array $student): void
     {
+        $student = $this->normalizeNis($student);
+
         Validator::make($student, [
             'student_id' => ['required', 'uuid'],
             'nis' => ['nullable', 'string', 'max:32', 'regex:/^\d+$/D'],
@@ -66,6 +68,8 @@ class SubotStudentIntegrationService
 
     private function registerStudent(array $data, Carbon $sourceTimestamp): void
     {
+        $data = $this->normalizeNis($data);
+
         Validator::make($data, [
             'student_id' => ['required', 'uuid'],
             'nis' => ['nullable', 'string', 'max:32', 'regex:/^\d+$/D'],
@@ -91,6 +95,8 @@ class SubotStudentIntegrationService
 
     private function updateStudent(array $data, Carbon $sourceTimestamp): void
     {
+        $data = $this->normalizeNis($data);
+
         Validator::make($data, [
             'student_id' => ['required', 'uuid'],
             'nis' => ['sometimes', 'nullable', 'string', 'max:32', 'regex:/^\d+$/D'],
@@ -158,7 +164,9 @@ class SubotStudentIntegrationService
                 ->first();
 
             if ($participant && $participant->id_eksternal !== null) {
-                throw new RuntimeException('NIS Subot sudah terhubung ke ID siswa Subot yang berbeda.');
+                logger()->warning('NIS Subot sudah terhubung ke peserta lain; peserta baru akan disimpan tanpa NIS.');
+                $participant = null;
+                $data['nis'] = null;
             }
         }
 
@@ -194,13 +202,40 @@ class SubotStudentIntegrationService
                     continue;
                 }
 
-                $participant->{$target} = $data[$source];
+                $value = $data[$source];
+                if (
+                    $source === 'nis'
+                    && $value !== null
+                    && $value !== ''
+                    && Peserta::query()
+                        ->where('nis', $value)
+                        ->when(
+                            $participant->exists,
+                            fn ($query) => $query->where('id_peserta', '!=', $participant->getKey()),
+                        )
+                        ->exists()
+                ) {
+                    logger()->warning('NIS Subot sudah terhubung ke peserta lain; NIS tidak diperbarui.');
+                    $value = null;
+                }
+
+                $participant->{$target} = $value;
             }
         }
 
         if (array_key_exists('status_siswa', $data)) {
             $participant->status_sumber = $data['status_siswa'];
         }
+    }
+
+    private function normalizeNis(array $data): array
+    {
+        if (isset($data['nis']) && is_string($data['nis'])) {
+            $nis = trim($data['nis']);
+            $data['nis'] = $nis === '' ? null : $nis;
+        }
+
+        return $data;
     }
 
     private function isStale(Peserta $participant, Carbon $sourceTimestamp): bool

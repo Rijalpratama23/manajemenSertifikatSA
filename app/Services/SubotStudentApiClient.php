@@ -14,10 +14,11 @@ class SubotStudentApiClient
     public function syncAll(SubotStudentIntegrationService $integration): int
     {
         $baseUrl = rtrim((string) config('services.subot.base_url'), '/');
-        $usesOAuth = $this->oauthTokenProvider->isConfigured();
+        $staticToken = trim((string) config('services.subot.api_token'));
+        $usesOAuth = $staticToken === '' && $this->oauthTokenProvider->isConfigured();
         $token = $usesOAuth
             ? $this->oauthTokenProvider->accessToken()
-            : (string) config('services.subot.api_token');
+            : $staticToken;
 
         if ($baseUrl === '' || $token === '') {
             throw new RuntimeException('SUBOT_API_BASE_URL dan token API Subot harus dikonfigurasi.');
