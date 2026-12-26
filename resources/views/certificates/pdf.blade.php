@@ -58,29 +58,28 @@
         .participant-identity td:first-child { min-width: 39mm; }
         .participant-identity td:nth-child(2) { padding-right: 1.5mm; text-align: center; }
         .photo-placeholder { position: absolute; display: flex; align-items: center; justify-content: center; border: 0.5mm solid #243445; color: #243445; font-size: 11pt; font-weight: bold; }
-        .course-assessment-page { width: 297mm; height: 210mm; padding: 12mm 24mm; color: #202a35; font-size: 9pt; }
-        .course-assessment-identity { width: 78%; margin: 0 0 5mm; border-collapse: collapse; }
-        .course-assessment-identity td { padding: 0.6mm 1mm; vertical-align: top; }
-        .course-assessment-identity td:first-child { width: 38mm; }
-        .course-assessment-identity td:nth-child(2) { width: 5mm; }
-        .course-assessment-header { margin: 0 0 5mm; text-align: center; }
-        .course-assessment-header h1 { margin: 0; font-size: 14pt; }
-        .course-assessment-header h2 { margin: 1mm 0 0; font-size: 9pt; font-weight: normal; }
-        .course-assessment-table { width: 72%; margin: 0 auto; border-collapse: collapse; table-layout: fixed; }
+        .course-assessment-page { position: relative; width: 297mm; height: 210mm; color: #202a35; font-size: 11pt; }
+        .course-assessment-layout { position: absolute; inset: 0; width: 297mm; height: 210mm; }
+        .course-assessment-identity { position: absolute; top: 22mm; left: 11.5%; width: 42%; border-collapse: collapse; font-size: 12pt; font-weight: bold; }
+        .course-assessment-identity td { padding: 0.8mm 1mm; vertical-align: top; }
+        .course-assessment-identity td:first-child { width: 40mm; }
+        .course-assessment-identity td:nth-child(2) { width: 7mm; }
+        .course-assessment-header { position: absolute; top: 49mm; left: 0; width: 100%; text-align: center; }
+        .course-assessment-header h1 { margin: 0; font-size: 13pt; }
+        .course-assessment-table { position: absolute; top: 62mm; left: 11.5%; width: 78%; border-collapse: collapse; table-layout: fixed; }
         .course-assessment-table th,
-        .course-assessment-table td { padding: 1.2mm 3mm; border: 0.3mm solid #303942; }
+        .course-assessment-table td { padding: 1.5mm 2.5mm; border: 0.3mm solid #303942; font-size: 11pt; line-height: 1.25; }
         .course-assessment-table th { text-align: center; }
         .course-assessment-table th:last-child,
         .course-assessment-table td:last-child { width: 24%; text-align: center; }
-        .course-assessment-city-date { width: 100%; margin: 5mm 0 0; padding-right: 18mm; text-align: right; }
-        .course-assessment-signatures { width: 78%; margin: 5mm auto 0; border-collapse: collapse; text-align: center; }
-        .course-assessment-signatures td { width: 50%; padding: 0 8mm; vertical-align: bottom; }
-        .course-assessment-signature-image { display: block; width: 34mm; height: 13mm; margin: 0 auto 1mm; object-fit: contain; }
+        .course-assessment-signatures { position: absolute; top: 141mm; left: 11.5%; width: 78%; height: 32mm; border-collapse: collapse; text-align: center; }
+        .course-assessment-signatures td { width: 50%; height: 32mm; padding: 0 2mm 1mm; vertical-align: bottom; }
+        .course-assessment-student-signature { position: relative; left: -30mm; }
+        .course-assessment-trainer-signature { position: relative; left: 30mm; }
+        .course-assessment-signature-image { display: block; width: 34mm; height: 13mm; margin: 0 auto; object-fit: contain; }
         .course-assessment-signature-space { height: 13mm; }
-        .course-assessment-signature-name { display: inline-block; min-width: 48mm; padding-top: 1mm; border-top: 0.3mm solid #303942; font-weight: bold; }
-        .course-assessment-signature-role { display: block; margin-top: 1mm; }
-        .course-assessment-standards { margin-top: 3mm; text-align: center; font-size: 7pt; }
-        .course-assessment-standards p { margin: 0 0 1mm; font-weight: bold; }
+        .course-assessment-signature-name { display: block; font-weight: bold; text-decoration: underline; line-height: 1.15; }
+        .course-assessment-signature-role { display: block; margin-top: 0.5mm; line-height: 1.1; }
     </style>
 </head>
 <body>
@@ -185,86 +184,54 @@
             $trainer = $support['trainer'] ?? [];
         @endphp
         <main class="course-assessment-page">
-            <table class="course-assessment-identity">
-                <tbody>
-                    <tr>
-                        <td><strong>Nama</strong></td>
-                        <td>:</td>
-                        <td>{{ $sertifikat->peserta->nama }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Nomor Induk</strong></td>
-                        <td>:</td>
-                        <td>{{ $sertifikat->peserta->nis ?: '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Level Pembelajaran</strong></td>
-                        <td>:</td>
-                        <td>{{ $assessment['level'] ?? $support['level'] ?? '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Nama Kursus</strong></td>
-                        <td>:</td>
-                        <td>{{ $support['nama_kursus'] ?? '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Tempat, Tanggal Lahir</strong></td>
-                        <td>:</td>
-                        <td>{{ $birthDetails ?: '—' }}</td>
-                    </tr>
-                    <tr>
-                        <td><strong>Trainer</strong></td>
-                        <td>:</td>
-                        <td>{{ $trainer['name'] ?? '—' }}</td>
-                    </tr>
-                </tbody>
-            </table>
-            <header class="course-assessment-header">
-                <h1>DAFTAR NILAI</h1>
-                <h2>FORMAT PENILAIAN SERTIFIKAT KELULUSAN · SUKAROBOT ACADEMY</h2>
-            </header>
-            <table class="course-assessment-table">
-                <thead>
-                    <tr>
-                        <th>Point Penilaian</th>
-                        <th>Nilai</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @foreach ($assessment['criteria'] ?? [] as $criterion)
+            <div class="course-assessment-layout">
+                <table class="course-assessment-identity">
+                    <tbody>
                         <tr>
-                            <td>{{ $criterion['label'] }}</td>
-                            <td>{{ $criterion['grade'] }}</td>
+                            <td>Nama</td>
+                            <td>:</td>
+                            <td>{{ $sertifikat->peserta->nama }}</td>
                         </tr>
-                    @endforeach
-                </tbody>
-            </table>
-            <p class="course-assessment-city-date">
-                {{ $support['kota_terbit'] ?? 'Sukabumi' }},
-                {{ $sertifikat->tanggal_terbit->locale('id')->translatedFormat('d F Y') }}
-            </p>
-            <table class="course-assessment-signatures">
-                <tbody>
-                    <tr>
-                        <td>
-                            <div class="course-assessment-signature-space"></div>
-                            <span class="course-assessment-signature-name">{{ $sertifikat->peserta->nama }}</span>
-                            <span class="course-assessment-signature-role">{{ $sertifikat->peserta->nis ?: '—' }}</span>
-                        </td>
-                        <td>
-                            <img class="course-assessment-signature-image" src="{{ $trainerSignature }}" alt="">
-                            <span class="course-assessment-signature-name">{{ $trainer['name'] ?? 'Trainer' }}</span>
-                            <span class="course-assessment-signature-role">Trainer</span>
-                        </td>
-                    </tr>
-                </tbody>
-            </table>
-            <div class="course-assessment-standards">
-                <p>Standar Nilai:</p>
-                @foreach (config('course-assessments.grades', []) as $grade => $description)
-                    <span><strong>{{ $grade }}:</strong> {{ $description }}</span>
-                    @if (! $loop->last) &nbsp; | &nbsp; @endif
-                @endforeach
+                        <tr>
+                            <td>Nomor Induk</td>
+                            <td>:</td>
+                            <td>{{ $sertifikat->peserta->nis ?: '—' }}</td>
+                        </tr>
+                    </tbody>
+                </table>
+                <header class="course-assessment-header">
+                    <h1>DAFTAR NILAI</h1>
+                </header>
+                <table class="course-assessment-table">
+                    <tbody>
+                        @foreach ($assessment['criteria'] ?? [] as $criterion)
+                            <tr>
+                                <td>{{ $criterion['label'] }}</td>
+                                <td>{{ $criterion['grade'] }}</td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+                <table class="course-assessment-signatures">
+                    <tbody>
+                        <tr>
+                            <td>
+                                <div class="course-assessment-student-signature">
+                                    <div class="course-assessment-signature-space"></div>
+                                    <span class="course-assessment-signature-name">{{ $sertifikat->peserta->nama }}</span>
+                                    <span class="course-assessment-signature-role">{{ $sertifikat->peserta->nis ?: '—' }}</span>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="course-assessment-trainer-signature">
+                                    <img class="course-assessment-signature-image" src="{{ $trainerSignature }}" alt="">
+                                    <span class="course-assessment-signature-name">{{ $trainer['name'] ?? 'Trainer' }}</span>
+                                    <span class="course-assessment-signature-role">Trainer</span>
+                                </div>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </main>
     @endif

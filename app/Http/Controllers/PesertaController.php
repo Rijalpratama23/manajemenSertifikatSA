@@ -6,7 +6,10 @@ use App\Imports\PesertaImport;
 use App\Models\JenisSertifikat;
 use App\Models\Peserta;
 use App\Services\CourseParticipantSyncService;
+use App\Services\SubotStudentApiClient;
+use App\Services\SubotStudentIntegrationService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -16,11 +19,18 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Maatwebsite\Excel\Facades\Excel;
+use RuntimeException;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Illuminate\Validation\ValidationException;
 
 class PesertaController extends Controller
 {
-    public function index(Request $request, CourseParticipantSyncService $courseParticipantSync): View|JsonResponse
+    public function index(
+        Request $request,
+        CourseParticipantSyncService $courseParticipantSync,
+        SubotStudentApiClient $subotStudentApiClient,
+        SubotStudentIntegrationService $subotStudentIntegration,
+    ): View|JsonResponse
     {
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
@@ -60,10 +70,43 @@ class PesertaController extends Controller
                             ->orWhere('nis', 'like', "%{$search}%");
                     });
                 })
-                ->orderBy('nama', $sort === 'oldest' ? 'asc' : 'desc')
+                ->orderByRaw(
+                    'COALESCE(sumber_diubah_pada, dibuat_pada) '.($sort === 'oldest' ? 'asc' : 'desc'),
+                )
                 ->orderBy('id_peserta', $sort === 'oldest' ? 'asc' : 'desc')
                 ->paginate($perPage)
                 ->withQueryString();
+
+            $studentIds = $participants->getCollection()
+                ->pluck('id_eksternal')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            if ($studentIds !== []) {
+                try {
+                    $subotStudentApiClient->syncByIds($studentIds, $subotStudentIntegration);
+                } catch (ConnectionException|RuntimeException|ValidationException $exception) {
+                    logger()->error('Gagal menyinkronkan peserta Kursus dari Manajemen Subot.', [
+                        'exception' => $exception->getMessage(),
+                    ]);
+                    session()->flash(
+                        'error',
+                        'Data Subot belum berhasil diperbarui. Daftar menampilkan data yang sudah tersimpan; silakan coba lagi.',
+                    );
+                }
+
+                $latestParticipants = Peserta::query()
+                    ->whereIn('id_eksternal', $studentIds)
+                    ->withCount('sertifikat')
+                    ->with(['sertifikat:id_sertifikat,id_peserta,id_jenis,status'])
+                    ->get()
+                    ->keyBy('id_eksternal');
+                $participants->setCollection($participants->getCollection()->map(
+                    fn (Peserta $participant) => $latestParticipants->get($participant->id_eksternal)
+                        ?? $participant,
+                ));
+            }
 
             $participants->getCollection()->transform(function ($course) {
                 $course->source = $course->id_eksternal ? 'kursus' : 'peserta-kursus';
@@ -93,7 +136,6 @@ class PesertaController extends Controller
             $combined = collect();
 
             foreach ($regularParticipants as $participant) {
-                $participant->setAttribute('nis', null);
                 $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta');
                 $combined->put('peserta:'.strtolower(trim((string) $participant->nama)), $participant);
             }

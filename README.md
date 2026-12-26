@@ -157,7 +157,7 @@ F-13 mencakup penerimaan webhook dan sinkronisasi awal/berkala dari Subot. Pengi
 - Kata sandi admin disimpan ter-hash; hanya admin yang dapat mengubah data.
 - **Email peserta** hanya tampil di halaman admin. Tidak dicetak di sertifikat dan tidak muncul di halaman publik, nama berkas, metadata PDF, atau URL.
 - Link verifikasi dan QR memakai **token acak**, bukan nomor urut. Halaman verifikasi dibatasi jumlah percobaannya (rate limiting) dan memakai pesan gagal yang seragam.
-- PDF disimpan di penyimpanan privat (`storage/app/private`) dan hanya diberikan lewat sistem kepada admin.
+- PDF disimpan di disk privat yang dipilih melalui `CERTIFICATE_PDF_DISK`; secara default disk-nya `local` (`storage/app/private`). PDF diberikan melalui route aplikasi admin atau verifikasi publik ber-token.
 - Nomor sertifikat tidak dapat diubah setelah terbit; kesalahan ditangani dengan pembatalan dan penerbitan ulang.
 - **API (rencana):** setiap permintaan antar sistem diautentikasi dengan token, dibatasi jumlahnya, divalidasi isinya, dan dicatat. Token disimpan di `.env`, bukan di kode.
 - Situs diakses lewat HTTPS saat produksi.
@@ -210,8 +210,9 @@ DB_USERNAME=root
 DB_PASSWORD=
 SESSION_DRIVER=file
 CACHE_STORE=file
+FILESYSTEM_DISK=local
+CERTIFICATE_PDF_DISK=local
 QUEUE_CONNECTION=database
-CERTIFICATE_PDF_QUEUE_DRIVER=database
 APP_TIMEZONE=Asia/Jakarta
 ADMIN_USERNAME=admin
 ADMIN_PASSWORD=          # wajib diisi
@@ -221,20 +222,20 @@ Jalankan migrasi dan seeder, lalu aplikasi:
 
 ```bash
 php artisan migrate --seed
-php artisan serve        # terminal 1
-npm run dev              # terminal 2
-php artisan queue:work certificate_pdfs --queue=certificate-pdfs --tries=3 --timeout=240 # terminal 3
+composer run dev
 ```
 
 Buka `http://127.0.0.1:8000`.
 
-PDF sertifikat diproses melalui antrean database agar proses DomPDF tidak menahan request penerbitan hingga melewati batas waktu PHP. Atur `CERTIFICATE_PDF_QUEUE_DRIVER=database` dan pastikan tabel antrean sudah tersedia melalui migrasi. Worker khusus sertifikat harus selalu berjalan:
+Perintah `composer run dev` menjalankan server, Vite, log, dan worker antrean PDF sekaligus. Halaman hasil penerbitan juga otomatis menjalankan satu job PDF per request dan memperbarui status hingga semua PDF siap, sehingga pemrosesan tetap berjalan saat aplikasi lokal hanya dijalankan dengan `php artisan serve`. Worker sertifikat dapat dijalankan di terminal terpisah bila server dijalankan manual atau antrean ingin diproses di latar belakang:
 
 ```bash
 php artisan queue:work certificate_pdfs --queue=certificate-pdfs --tries=3 --timeout=240
 ```
 
-`composer run dev` juga menjalankan worker tersebut. Halaman hasil penerbitan akan diperbarui otomatis selama PDF sedang diproses. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
+Untuk hosting, gunakan antrean database dengan `CERTIFICATE_PDF_QUEUE_DRIVER=database` dan jalankan worker sebagai proses layanan yang selalu aktif. Halaman hasil penerbitan juga memproses antrean satu per satu selama masih terbuka. Jika job gagal setelah tiga percobaan, periksa dengan `php artisan queue:failed`, lalu ulangi job tertentu dengan `php artisan queue:retry <uuid>`.
+
+PDF memakai disk terpisah dari antrean. Untuk pengembangan, biarkan `CERTIFICATE_PDF_DISK=local`. Saat memakai object storage S3-compatible, ubah ke `CERTIFICATE_PDF_DISK=s3` dan isi kredensial serta bucket `AWS_*`; bucket dikonfigurasi privat. Sebelum berpindah disk, salin PDF yang sudah terbit ke disk tujuan dengan mempertahankan object key yang tersimpan di kolom `berkas_pdf`.
 
 ### Konfigurasi integrasi Subot
 
@@ -283,7 +284,7 @@ Sinkronisasi manual:
 php artisan subot:sync-students
 ```
 
-Sinkronisasi berkala dijadwalkan setiap jam untuk menangkap perubahan status pendaftaran kursus, karena Subot belum mengirim event khusus untuk perubahan status pendaftaran. Jalankan scheduler Laravel di server (`php artisan schedule:work` untuk pengembangan, atau scheduler/cron yang menjalankan `php artisan schedule:run` setiap menit di server). Untuk webhook masuk, aplikasi memproses dan menyimpan event secara sinkron sebelum mengirim respons `2xx`; worker queue pengirim webhook tetap dijalankan di sisi Subot.
+Sinkronisasi seluruh peserta dari Subot dan tabel kursus lokal dijadwalkan setiap jam untuk menangkap perubahan status pendaftaran, karena Subot belum mengirim event khusus untuk perubahan status. Halaman Data Peserta Kursus hanya menyegarkan data Subot untuk peserta pada halaman yang sedang dibuka, sehingga pemuatan halaman tidak perlu menunggu sinkronisasi seluruh siswa. Jalankan scheduler Laravel di server (`php artisan schedule:work` untuk pengembangan, atau scheduler/cron yang menjalankan `php artisan schedule:run` setiap menit di server). Untuk webhook masuk, aplikasi memproses dan menyimpan event secara sinkron sebelum mengirim respons `2xx`; worker queue pengirim webhook tetap dijalankan di sisi Subot.
 
 API Subot perlu menyertakan status semua relasi pendaftaran yang relevan—termasuk yang dibatalkan—agar sinkronisasi berkala dapat menonaktifkan peserta yang pendaftarannya berubah menjadi batal. Sistem sertifikat hanya menganggap pendaftaran `individu` atau `ekskul` yang statusnya bukan dibatalkan sebagai peserta Kursus yang layak. Sebelum produksi, pastikan migrasi UUID sudah diterapkan di Subot dan kedua aplikasi berkomunikasi melalui HTTPS.
 
@@ -293,7 +294,7 @@ API Subot perlu menyertakan status semua relasi pendaftaran yang relevan—terma
 app/Models/              Admin, Peserta, JenisSertifikat, TemplateSertifikat, NomorUrut, Sertifikat
 database/migrations/     Skema utama dan migrasi integrasi Subot
 database/seeders/        Jenis sertifikat dan akun admin awal
-storage/app/private/     PDF sertifikat dan berkas template (privat)
+storage/app/private/     PDF sertifikat (jika CERTIFICATE_PDF_DISK=local), template, dan berkas privat lain
 docs/                    Dokumen requirement, use case, flowchart, ERD
 ```
 
@@ -322,7 +323,7 @@ Halaman login tersedia di `/login`. Akun admin awal dibuat melalui seeder dengan
 
 ### Penerbitan sertifikat
 
-Nomor sertifikat dibuat dalam format `KODE/JJJJ/NNNN` (contoh: `MAGANG/2026/0001`), dengan urutan terpisah per jenis dan tahun terbit. Berkas PDF dan latar template disimpan di penyimpanan privat. QR code mengarah ke halaman verifikasi publik yang hanya menampilkan status dan informasi sertifikat non-pribadi.
+Nomor sertifikat dibuat dalam format `KODE/JJJJ/NNNN` (contoh: `MAGANG/2026/0001`), dengan urutan terpisah per jenis dan tahun terbit. PDF disimpan pada disk privat sesuai `CERTIFICATE_PDF_DISK`; latar template tetap berada di penyimpanan privat aplikasi. QR code mengarah ke halaman verifikasi publik yang hanya menampilkan status dan informasi sertifikat non-pribadi.
 
 ## Dokumentasi perancangan
 

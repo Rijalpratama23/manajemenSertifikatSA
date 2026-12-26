@@ -1,5 +1,12 @@
 <x-admin.layout title="Terbitkan Sertifikat">
-    <div class="certificate-issuance-page" @if ($issuedPdfPending) data-pdf-status-pending @endif>
+    <div
+        class="certificate-issuance-page"
+        @if ($issuedPdfPending)
+            data-pdf-status-pending
+            data-pdf-process-url="{{ route('certificate-issues.process-pending-pdf') }}"
+            data-csrf-token="{{ csrf_token() }}"
+        @endif
+    >
         @if ($issuedCertificate)
             <x-admin.flash-message />
             <header class="dashboard-header certificate-issuance-heading">
@@ -60,7 +67,7 @@
                                 <button class="certificate-archive-download-all" type="submit">Unduh semua PDF (ZIP)</button>
                             </form>
                         @else
-                            <p class="certificate-issued-note" role="status">
+                            <p class="certificate-issued-note" role="status" data-pdf-process-status>
                                 Status diperbarui otomatis. Unduh ZIP tersedia setelah semua PDF selesai diproses.
                             </p>
                         @endif
@@ -97,7 +104,7 @@
                         Sampaikan nomor sertifikat kepada peserta. Peserta dapat mengunduh sertifikat dengan memasukkan nomor ini dan email terdaftar.
                     </p>
                     @if ($issuedCertificate->pdf_status !== \App\Models\Sertifikat::PDF_STATUS_COMPLETED || ! $issuedCertificate->berkas_pdf)
-                        <p class="certificate-issued-note" role="status">
+                        <p class="certificate-issued-note" role="status" data-pdf-process-status>
                             @if ($issuedCertificate->pdf_status === \App\Models\Sertifikat::PDF_STATUS_FAILED)
                                 PDF gagal dibuat setelah beberapa percobaan. Periksa log aplikasi atau hubungi administrator.
                             @else

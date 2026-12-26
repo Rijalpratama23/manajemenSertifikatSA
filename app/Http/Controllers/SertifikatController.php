@@ -9,12 +9,13 @@ use App\Models\Sertifikat;
 use App\Models\TemplateSertifikat;
 use App\Services\CertificateZipService;
 use App\Services\CourseAssessmentCatalog;
-use App\Services\CourseParticipantSyncService;
 use App\Services\SubotTrainerDirectory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Validator;
@@ -27,16 +28,15 @@ class SertifikatController extends Controller
 {
     public function create(
         Request $request,
-        CourseParticipantSyncService $courseParticipantSync,
         CourseAssessmentCatalog $assessmentCatalog,
         SubotTrainerDirectory $trainerDirectory,
     ): View {
-        $courseParticipantSync->sync();
-
         $peserta = Peserta::query()
             ->withCount('sertifikat')
             ->with(['sertifikat:id_sertifikat,id_peserta,id_jenis,status'])
-            ->orderBy('nama')
+            ->orderByRaw('CASE WHEN terdaftar_kursus = 1 OR (id_eksternal IS NULL AND nis IS NOT NULL) THEN 0 ELSE 1 END')
+            ->orderByRaw('COALESCE(sumber_diubah_pada, dibuat_pada) DESC')
+            ->orderByDesc('id_peserta')
             ->get([
                 'id_peserta',
                 'id_eksternal',
@@ -105,7 +105,8 @@ class SertifikatController extends Controller
             && $issuedCertificates->every(fn (Sertifikat $certificate) => (
                 $certificate->pdf_status === Sertifikat::PDF_STATUS_COMPLETED
                 && $certificate->berkas_pdf
-                && Storage::disk('local')->exists($certificate->berkas_pdf)
+                && Storage::disk(config('certificate-issuance.pdf_disk', 'local'))
+                    ->exists($certificate->berkas_pdf)
             ));
         $pendingPdfStatuses = [
             Sertifikat::PDF_STATUS_PENDING,
@@ -157,6 +158,66 @@ class SertifikatController extends Controller
             return redirect()->route('certificate-issues.create', ['batch' => 1])
                 ->withErrors($exception->errors());
         }
+    }
+
+    public function processPendingPdf(): JsonResponse
+    {
+        $certificateIds = session('issuedCertificateIds', []);
+        if (! is_array($certificateIds) || $certificateIds === []) {
+            return response()->json(['pending' => false]);
+        }
+
+        $pendingStatuses = [
+            Sertifikat::PDF_STATUS_PENDING,
+            Sertifikat::PDF_STATUS_PROCESSING,
+        ];
+        $pendingCount = fn (): int => Sertifikat::query()
+            ->whereIn('id_sertifikat', $certificateIds)
+            ->whereIn('pdf_status', $pendingStatuses)
+            ->count();
+
+        if ($pendingCount() === 0) {
+            return response()->json(['pending' => false]);
+        }
+
+        $queueConfig = config('queue.connections.certificate_pdfs');
+        $queueConnection = $queueConfig['connection'] ?? null;
+        $queueTable = $queueConfig['table'] ?? 'jobs';
+        $queueName = $queueConfig['queue'] ?? 'certificate-pdfs';
+        $hasQueuedJobs = DB::connection($queueConnection)
+            ->table($queueTable)
+            ->where('queue', $queueName)
+            ->exists();
+
+        if (! $hasQueuedJobs) {
+            $certificate = Sertifikat::query()
+                ->whereIn('id_sertifikat', $certificateIds)
+                ->whereIn('pdf_status', $pendingStatuses)
+                ->orderBy('id_sertifikat')
+                ->first();
+
+            if ($certificate) {
+                GenerateCertificatePdf::dispatch($certificate->getKey())
+                    ->onConnection('certificate_pdfs')
+                    ->onQueue('certificate-pdfs')
+                    ->beforeCommit();
+            }
+        }
+
+        $pendingBefore = $pendingCount();
+        Artisan::call('queue:work', [
+            'connection' => 'certificate_pdfs',
+            '--queue' => 'certificate-pdfs',
+            '--once' => true,
+            '--tries' => 3,
+            '--timeout' => 240,
+        ]);
+        $pendingAfter = $pendingCount();
+
+        return response()->json([
+            'pending' => $pendingAfter > 0,
+            'processed' => $pendingAfter < $pendingBefore,
+        ]);
     }
 
     public function store(
@@ -280,16 +341,18 @@ class SertifikatController extends Controller
             if ($number === '') {
                 return;
             }
-            if (! preg_match('/^(.*?)(\d+)$/D', $number, $matches)) {
+            $issueYear = substr(trim((string) $request->input('tanggal_terbit', '')), 0, 4);
+            $sequence = $this->certificateNumberSequenceDetails($number, $issueYear);
+            if (! $sequence) {
                 $validator->errors()->add(
                     'nomor_sertifikat',
-                    'Nomor awal untuk penerbitan beberapa peserta harus diakhiri angka.',
+                    'Nomor awal batch harus memiliki angka urut selain tahun.',
                 );
 
                 return;
             }
 
-            $numericSuffix = ltrim($matches[2], '0') ?: '0';
+            $numericSuffix = ltrim($sequence['suffix'], '0') ?: '0';
             $startNumber = filter_var($numericSuffix, FILTER_VALIDATE_INT);
             $lastIncrement = count($participants) - 1;
             if ($startNumber === false || $startNumber > PHP_INT_MAX - $lastIncrement) {
@@ -303,11 +366,17 @@ class SertifikatController extends Controller
 
             $lastSuffix = str_pad(
                 (string) ($startNumber + $lastIncrement),
-                strlen($matches[2]),
+                strlen($sequence['suffix']),
                 '0',
                 STR_PAD_LEFT,
             );
-            if (strlen($matches[1].$lastSuffix) > 50) {
+            $lastNumber = substr_replace(
+                $sequence['normalized_number'],
+                $lastSuffix,
+                $sequence['suffix_offset'],
+                strlen($sequence['suffix']),
+            );
+            if (strlen($lastNumber) > 50) {
                 $validator->errors()->add(
                     'nomor_sertifikat',
                     'Nomor sertifikat batch melebihi 50 karakter.',
@@ -386,6 +455,7 @@ class SertifikatController extends Controller
         $certificateNumbers = $this->certificateNumberSeries(
             trim($validated['nomor_sertifikat']),
             count($validated['id_peserta']),
+            substr($validated['tanggal_terbit'], 0, 4),
         );
         $createCertificates = function () use (
             $validated,
@@ -497,36 +567,79 @@ class SertifikatController extends Controller
                 : count($certificateIds).' sertifikat berhasil diterbitkan.');
     }
 
-    private function certificateNumberSeries(string $startingNumber, int $count): array
+    private function certificateNumberSeries(string $startingNumber, int $count, ?string $issueYear = null): array
     {
         if ($count === 1) {
-            return [$startingNumber];
+            $issueYear = $issueYear ?: now()->format('Y');
+            $normalized = $this->normalizeCertificateNumberYear($startingNumber, $issueYear);
+            return [$normalized];
         }
 
-        if (! preg_match('/^(.*?)(\d+)$/D', $startingNumber, $matches)) {
+        $issueYear = $issueYear ?: now()->format('Y');
+        $sequence = $this->certificateNumberSequenceDetails($startingNumber, $issueYear);
+        if (! $sequence) {
             throw ValidationException::withMessages([
-                'nomor_sertifikat' => 'Nomor awal untuk penerbitan beberapa peserta harus diakhiri angka.',
+                'nomor_sertifikat' => 'Nomor awal batch harus memiliki angka urut selain tahun.',
             ]);
         }
-        $prefix = $matches[1];
-        $suffix = $matches[2];
+        $suffix = $sequence['suffix'];
         $start = (int) (ltrim($suffix, '0') ?: '0');
 
         return array_map(
-            fn (int $offset): string => $prefix.str_pad(
-                (string) ($start + $offset),
+            fn (int $offset): string => substr_replace(
+                $sequence['normalized_number'],
+                str_pad(
+                    (string) ($start + $offset),
+                    strlen($suffix),
+                    '0',
+                    STR_PAD_LEFT,
+                ),
+                $sequence['suffix_offset'],
                 strlen($suffix),
-                '0',
-                STR_PAD_LEFT,
             ),
             range(0, $count - 1),
         );
     }
 
+    private function normalizeCertificateNumberYear(string $number, string $issueYear): string
+    {
+        if (! preg_match('/^\d{4}$/', $issueYear)) {
+            return $number;
+        }
+
+        return preg_replace(
+            '/(?<!\d)(?:19|20)\d{2}(?!\d)/',
+            $issueYear,
+            $number,
+        ) ?? $number;
+    }
+
+    private function certificateNumberSequenceDetails(string $number, string $issueYear): ?array
+    {
+        $normalized = $this->normalizeCertificateNumberYear($number, $issueYear);
+        if (! preg_match_all('/\d+/', $normalized, $matches, PREG_OFFSET_CAPTURE)) {
+            return null;
+        }
+
+        foreach ($matches[0] as [$suffix, $offset]) {
+            if (preg_match('/^(?:19|20)\d{2}$/', $suffix) && strlen($suffix) === 4) {
+                continue;
+            }
+
+            return [
+                'suffix' => $suffix,
+                'suffix_offset' => $offset,
+                'normalized_number' => $normalized,
+            ];
+        }
+
+        return null;
+    }
+
     public function download(Sertifikat $sertifikat)
     {
         abort_unless($sertifikat->berkas_pdf, 404);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
         $filename = $this->certificateFilename($sertifikat);
@@ -537,21 +650,32 @@ class SertifikatController extends Controller
     public function preview(Sertifikat $sertifikat)
     {
         abort_unless($sertifikat->berkas_pdf, 404);
-        $disk = Storage::disk('local');
+        $disk = Storage::disk(config('certificate-issuance.pdf_disk', 'local'));
         abort_unless($disk->exists($sertifikat->berkas_pdf), 404);
 
         $filename = $this->certificateFilename($sertifikat);
 
-        return response()->file($disk->path($sertifikat->berkas_pdf), [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => 'inline; filename="'.$filename.'"',
-        ]);
+        return $disk->response(
+            $sertifikat->berkas_pdf,
+            $filename,
+            [
+                'Content-Type' => 'application/pdf',
+                'Content-Disposition' => 'inline; filename="'.$filename.'"',
+            ],
+            'inline',
+        );
     }
 
     private function certificateFilename(Sertifikat $sertifikat): string
     {
-        $filename = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->nomor_sertifikat);
-        $filename = trim($filename ?: '', '.-');
+        $studentName = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->peserta?->nama ?? '');
+        $studentName = trim($studentName ?: '', '.-');
+        $certificateNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->nomor_sertifikat);
+        $certificateNumber = trim($certificateNumber ?: '', '.-');
+        $filename = implode('-', array_filter(
+            [$studentName, $certificateNumber],
+            fn (string $part) => $part !== '',
+        ));
 
         return ($filename !== '' ? $filename : 'sertifikat').'.pdf';
     }

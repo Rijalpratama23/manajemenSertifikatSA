@@ -28,6 +28,8 @@ class CertificateIssuanceTest extends TestCase
     public function test_admin_can_issue_certificate_and_download_its_private_pdf(): void
     {
         Storage::fake('local');
+        config(['certificate-issuance.pdf_disk' => 'certificate-pdfs']);
+        Storage::fake('certificate-pdfs');
         Queue::fake();
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',
@@ -104,7 +106,7 @@ class CertificateIssuanceTest extends TestCase
             ->handle(app(CertificatePdfService::class));
         $certificate->refresh();
         $this->assertSame(Sertifikat::PDF_STATUS_COMPLETED, $certificate->pdf_status);
-        Storage::disk('local')->assertExists($certificate->berkas_pdf);
+        Storage::disk('certificate-pdfs')->assertExists($certificate->berkas_pdf);
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.create', ['batch' => 1]))
@@ -116,11 +118,12 @@ class CertificateIssuanceTest extends TestCase
         $this->get(route('certificate-issues.preview', $certificate))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf')
-            ->assertHeader('content-disposition', 'inline; filename="MAGANG-2026-0123.pdf"');
+            ->assertHeader('content-disposition', 'inline; filename="Doni-Prasetyo-MAGANG-2026-0123.pdf"');
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.download', $certificate))
-            ->assertOk();
+            ->assertOk()
+            ->assertDownload('Doni-Prasetyo-MAGANG-2026-0123.pdf');
 
         $this->get(route('certificates.verify', $certificate->token_publik))
             ->assertOk()
@@ -432,10 +435,20 @@ class CertificateIssuanceTest extends TestCase
         $this->assertStringContainsString('<td>Nama</td>', $html);
         $this->assertStringContainsString('<td>Nomor Induk</td>', $html);
         $this->assertStringContainsString('DAFTAR NILAI', $html);
-        $this->assertStringContainsString('Level Pembelajaran', $html);
-        $this->assertStringContainsString('Nama Kursus', $html);
-        $this->assertStringContainsString('Tempat, Tanggal Lahir', $html);
+        $this->assertStringContainsString('.course-assessment-identity { position: absolute; top: 22mm; left: 11.5%; width: 42%; border-collapse: collapse; font-size: 12pt; font-weight: bold; }', $html);
+        $this->assertStringContainsString('.course-assessment-table { position: absolute; top: 62mm; left: 11.5%; width: 78%; border-collapse: collapse; table-layout: fixed; }', $html);
+        $this->assertStringContainsString('.course-assessment-signatures { position: absolute; top: 141mm; left: 11.5%; width: 78%; height: 32mm; border-collapse: collapse; text-align: center; }', $html);
+        $this->assertStringContainsString('.course-assessment-signatures td { width: 50%; height: 32mm; padding: 0 2mm 1mm; vertical-align: bottom; }', $html);
+        $this->assertStringContainsString('.course-assessment-student-signature { position: relative; left: -30mm; }', $html);
+        $this->assertStringContainsString('.course-assessment-trainer-signature { position: relative; left: 30mm; }', $html);
+        $this->assertStringContainsString('.course-assessment-signature-image { display: block; width: 34mm; height: 13mm; margin: 0 auto; object-fit: contain; }', $html);
+        $this->assertStringContainsString('.course-assessment-signature-role { display: block; margin-top: 0.5mm; line-height: 1.1; }', $html);
+        $this->assertStringContainsString('class="course-assessment-signature-name"', $html);
         $this->assertStringContainsString('Trainer', $html);
+        $this->assertStringNotContainsString('Level Pembelajaran', $html);
+        $this->assertStringNotContainsString('Tempat, Tanggal Lahir', $html);
+        $this->assertStringNotContainsString('Standar Nilai:', $html);
+        $this->assertStringNotContainsString('FORMAT PENILAIAN SERTIFIKAT KELULUSAN', $html);
         $this->assertStringContainsString('<strong>Sangat Baik</strong>', $html);
         $this->assertStringContainsString('<strong>Desain Grafis Advance</strong>', $html);
         $this->assertStringContainsString('class="director-name"', $html);
@@ -732,7 +745,8 @@ class CertificateIssuanceTest extends TestCase
     public function test_admin_can_issue_certificates_to_multiple_selected_participants(): void
     {
         Storage::fake('local');
-        Queue::fake();
+        config(['certificate-issuance.pdf_disk' => 'certificate-pdfs']);
+        Storage::fake('certificate-pdfs');
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',
             'username' => 'admin-batch-test',
@@ -768,8 +782,8 @@ class CertificateIssuanceTest extends TestCase
             'id_peserta' => $participants->pluck('id_peserta')->all(),
             'id_jenis' => $type->id_jenis,
             'id_template' => $template->id_template,
-            'nomor_sertifikat' => 'MAGANG/2026/0100',
-            'tanggal_terbit' => '2026-10-28',
+            'nomor_sertifikat' => '0150-B-02/SUKAROBOT/2027',
+            'tanggal_terbit' => '2025-10-28',
             'periode_mulai' => '2026-09-01',
             'periode_selesai' => '2026-11-30',
             'data_pendukung' => [
@@ -783,16 +797,15 @@ class CertificateIssuanceTest extends TestCase
         $response->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
         $this->assertDatabaseCount('sertifikat', 10);
         $certificates = Sertifikat::query()->orderBy('id_sertifikat')->get();
-        $this->assertSame('MAGANG/2026/0100', $certificates[0]->nomor_sertifikat);
-        $this->assertSame('MAGANG/2026/0101', $certificates[1]->nomor_sertifikat);
-        $this->assertSame('MAGANG/2026/0109', $certificates[9]->nomor_sertifikat);
+        $this->assertSame('0150-B-02/SUKAROBOT/2025', $certificates[0]->nomor_sertifikat);
+        $this->assertSame('0151-B-02/SUKAROBOT/2025', $certificates[1]->nomor_sertifikat);
+        $this->assertSame('0159-B-02/SUKAROBOT/2025', $certificates[9]->nomor_sertifikat);
         $this->assertSame('Telah menyelesaikan program magang.', $certificates[0]->deskripsi);
         $this->assertSame('Telah menyelesaikan program magang.', $certificates[1]->deskripsi);
         $this->assertSame(Sertifikat::PDF_STATUS_PENDING, $certificates[0]->pdf_status);
         $this->assertSame(Sertifikat::PDF_STATUS_PENDING, $certificates[1]->pdf_status);
         $this->assertSame(10, $certificates->count());
-        Queue::assertPushedOn('certificate-pdfs', GenerateCertificatePdf::class);
-        Queue::assertPushed(GenerateCertificatePdf::class, 10);
+        $this->assertDatabaseCount('jobs', 10);
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.create', ['batch' => 1]))
@@ -814,9 +827,22 @@ class CertificateIssuanceTest extends TestCase
             $this->mock(CertificatePdfService::class, function (MockInterface $mock) {
                 $mock->shouldReceive('render')->times(10)->andReturn('%PDF-test');
             });
-            foreach (Queue::pushed(GenerateCertificatePdf::class) as $job) {
-                $job->handle(app(CertificatePdfService::class));
+            $missingPdfJob = DB::table('jobs')
+                ->where('queue', 'certificate-pdfs')
+                ->orderBy('id')
+                ->first();
+            DB::table('jobs')->where('id', $missingPdfJob->id)->delete();
+
+            for ($index = 0; $index < 10; $index++) {
+                $this->actingAs($admin)
+                    ->post(route('certificate-issues.process-pending-pdf'))
+                    ->assertOk()
+                    ->assertJson([
+                        'pending' => $index < 9,
+                        'processed' => true,
+                    ]);
             }
+            $this->assertDatabaseCount('jobs', 0);
 
             $this->actingAs($admin)
                 ->get(route('certificate-issues.create', ['batch' => 1]))
@@ -833,7 +859,7 @@ class CertificateIssuanceTest extends TestCase
                 $archive = new ZipArchive;
                 self::assertTrue($archive->open($archivePath));
                 self::assertSame(10, $archive->numFiles);
-                self::assertSame('MAGANG-2026-0100.pdf', $archive->getNameIndex(0));
+                self::assertSame('0150-B-02-SUKAROBOT-2025.pdf', $archive->getNameIndex(0));
                 $archive->close();
             } finally {
                 if (is_file($archivePath)) {

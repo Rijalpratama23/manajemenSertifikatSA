@@ -109,6 +109,31 @@ class SubotApiOAuthTest extends TestCase
         );
     }
 
+    public function test_student_api_prefers_static_token_when_oauth_is_also_configured(): void
+    {
+        config(['services.subot.api_token' => 'static-api-token']);
+        Http::fake([
+            'https://subot.test/api/v1/certificate/students*' => Http::response([
+                'success' => true,
+                'data' => [],
+                'pagination' => [
+                    'per_page' => 100,
+                    'next_cursor' => null,
+                    'has_more_pages' => false,
+                ],
+            ]),
+        ]);
+
+        $integration = \Mockery::mock(SubotStudentIntegrationService::class);
+        $count = app(SubotStudentApiClient::class)->syncAll($integration);
+
+        $this->assertSame(0, $count);
+        Http::assertSentCount(1);
+        Http::assertSent(fn ($request): bool => $request->url() === 'https://subot.test/api/v1/certificate/students?per_page=100'
+            && $request->hasHeader('Authorization', 'Bearer static-api-token')
+        );
+    }
+
     public function test_student_api_retries_once_after_oauth_token_expiry(): void
     {
         Http::fakeSequence('https://subot.test/oauth/token')

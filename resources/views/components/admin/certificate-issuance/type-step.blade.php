@@ -42,7 +42,7 @@
                 data-issuance-number
             >
             <small class="certificate-issuance-number-hint" data-issuance-number-hint>
-                Untuk beberapa peserta, angka di bagian akhir akan dinaikkan otomatis.
+                Untuk beberapa peserta, angka urut akan dinaikkan otomatis dan tahun mengikuti tanggal terbit.
             </small>
             @error('nomor_sertifikat') <small class="field-error">{{ $message }}</small> @enderror
         </label>
