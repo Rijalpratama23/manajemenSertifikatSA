@@ -9,13 +9,9 @@ use App\Models\Sertifikat;
 use App\Models\TemplateSertifikat;
 use App\Services\CertificateZipService;
 use App\Services\CourseAssessmentCatalog;
-use App\Services\CourseParticipantSyncService;
-use App\Services\SubotStudentApiClient;
-use App\Services\SubotStudentIntegrationService;
 use App\Services\SubotTrainerDirectory;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\QueryException;
-use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -32,26 +28,9 @@ class SertifikatController extends Controller
 {
     public function create(
         Request $request,
-        CourseParticipantSyncService $courseParticipantSync,
-        SubotStudentApiClient $subotStudentApiClient,
-        SubotStudentIntegrationService $subotStudentIntegration,
         CourseAssessmentCatalog $assessmentCatalog,
         SubotTrainerDirectory $trainerDirectory,
     ): View {
-        try {
-            $subotStudentApiClient->syncAll($subotStudentIntegration);
-        } catch (ConnectionException|RuntimeException|ValidationException $exception) {
-            logger()->error('Gagal menyinkronkan peserta Kursus dari Manajemen Subot untuk penerbitan sertifikat.', [
-                'exception' => $exception->getMessage(),
-            ]);
-            session()->flash(
-                'error',
-                'Data peserta Subot belum berhasil diperbarui. Daftar menampilkan data yang sudah tersimpan; silakan coba lagi.',
-            );
-        }
-
-        $courseParticipantSync->sync();
-
         $peserta = Peserta::query()
             ->withCount('sertifikat')
             ->with(['sertifikat:id_sertifikat,id_peserta,id_jenis,status'])

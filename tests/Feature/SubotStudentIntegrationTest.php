@@ -181,14 +181,15 @@ class SubotStudentIntegrationTest extends TestCase
         $this->assertDatabaseCount('peserta', 2);
     }
 
-    public function test_certificate_issuance_page_refresh_syncs_and_prioritizes_new_subot_course_students(): void
+    public function test_certificate_issuance_page_uses_saved_participants_without_syncing_subot_on_request(): void
     {
-        $olderParticipant = Peserta::query()->create([
-            'nama' => 'Peserta Lama',
-            'email' => 'lama@example.test',
+        $participant = Peserta::query()->create([
+            'id_eksternal' => 'ae7097cd-12ab-4b54-a877-86fa47759132',
+            'sumber' => 'subot',
+            'nama' => 'Peserta Tersimpan',
+            'email' => 'tersimpan@example.test',
             'terdaftar_kursus' => true,
         ]);
-        $olderParticipant->forceFill(['dibuat_pada' => now()->subDay()])->save();
         $this->fakeStudentApiSync('Siswa Subot Baru', 'f2955ad0-ed60-4a2d-b1ab-7e6740c5925f');
 
         $admin = Admin::query()->create([
@@ -214,14 +215,15 @@ class SubotStudentIntegrationTest extends TestCase
         $this->actingAs($admin)
             ->get(route('certificate-issues.create'))
             ->assertOk()
-            ->assertViewHas('peserta', function ($participants): bool {
-                return $participants->first()->id_eksternal === 'f2955ad0-ed60-4a2d-b1ab-7e6740c5925f';
+            ->assertViewHas('peserta', function ($participants) use ($participant): bool {
+                return $participants->contains(
+                    fn (Peserta $candidate) => $candidate->is($participant),
+                );
             });
 
-        $this->assertDatabaseHas('peserta', [
+        Http::assertNothingSent();
+        $this->assertDatabaseMissing('peserta', [
             'id_eksternal' => 'f2955ad0-ed60-4a2d-b1ab-7e6740c5925f',
-            'nama' => 'Siswa Subot Baru',
-            'terdaftar_kursus' => true,
         ]);
     }
 
