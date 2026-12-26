@@ -182,58 +182,63 @@
         @php
             $assessment = $support['assessment'] ?? [];
             $trainer = $support['trainer'] ?? [];
+            $assessmentPages = array_chunk((array) ($assessment['criteria'] ?? []), 12);
         @endphp
-        <main class="course-assessment-page">
-            <div class="course-assessment-layout">
-                <table class="course-assessment-identity">
-                    <tbody>
-                        <tr>
-                            <td>Nama</td>
-                            <td>:</td>
-                            <td>{{ $sertifikat->peserta->nama }}</td>
-                        </tr>
-                        <tr>
-                            <td>Nomor Induk</td>
-                            <td>:</td>
-                            <td>{{ $sertifikat->peserta->nis ?: '—' }}</td>
-                        </tr>
-                    </tbody>
-                </table>
-                <header class="course-assessment-header">
-                    <h1>DAFTAR NILAI</h1>
-                </header>
-                <table class="course-assessment-table">
-                    <tbody>
-                        @foreach ($assessment['criteria'] ?? [] as $criterion)
+        @foreach ($assessmentPages as $assessmentPageIndex => $assessmentCriteriaPage)
+            <main class="course-assessment-page">
+                <div class="course-assessment-layout">
+                    <table class="course-assessment-identity">
+                        <tbody>
                             <tr>
-                                <td>{{ $criterion['label'] }}</td>
-                                <td>{{ $criterion['grade'] }}</td>
+                                <td>Nama</td>
+                                <td>:</td>
+                                <td>{{ $sertifikat->peserta->nama }}</td>
                             </tr>
-                        @endforeach
-                    </tbody>
-                </table>
-                <table class="course-assessment-signatures">
-                    <tbody>
-                        <tr>
-                            <td>
-                                <div class="course-assessment-student-signature">
-                                    <div class="course-assessment-signature-space"></div>
-                                    <span class="course-assessment-signature-name">{{ $sertifikat->peserta->nama }}</span>
-                                    <span class="course-assessment-signature-role">{{ $sertifikat->peserta->nis ?: '—' }}</span>
-                                </div>
-                            </td>
-                            <td>
-                                <div class="course-assessment-trainer-signature">
-                                    <img class="course-assessment-signature-image" src="{{ $trainerSignature }}" alt="">
-                                    <span class="course-assessment-signature-name">{{ $trainer['name'] ?? 'Trainer' }}</span>
-                                    <span class="course-assessment-signature-role">Trainer</span>
-                                </div>
-                            </td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-        </main>
+                            <tr>
+                                <td>Nomor Induk</td>
+                                <td>:</td>
+                                <td>{{ $sertifikat->peserta->nis ?: '—' }}</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <header class="course-assessment-header">
+                        <h1>DAFTAR NILAI @if ($assessmentPageIndex > 0) — Lanjutan @endif</h1>
+                    </header>
+                    <table class="course-assessment-table">
+                        <tbody>
+                            @foreach ($assessmentCriteriaPage as $criterion)
+                                <tr>
+                                    <td>{{ $criterion['label'] }}</td>
+                                    <td>{{ $criterion['grade'] }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                    @if ($loop->last)
+                        <table class="course-assessment-signatures">
+                            <tbody>
+                                <tr>
+                                    <td>
+                                        <div class="course-assessment-student-signature">
+                                            <div class="course-assessment-signature-space"></div>
+                                            <span class="course-assessment-signature-name">{{ $sertifikat->peserta->nama }}</span>
+                                            <span class="course-assessment-signature-role">{{ $sertifikat->peserta->nis ?: '—' }}</span>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <div class="course-assessment-trainer-signature">
+                                            <img class="course-assessment-signature-image" src="{{ $trainerSignature }}" alt="">
+                                            <span class="course-assessment-signature-name">{{ $trainer['name'] ?? 'Trainer' }}</span>
+                                            <span class="course-assessment-signature-role">Trainer</span>
+                                        </div>
+                                    </td>
+                                </tr>
+                            </tbody>
+                        </table>
+                    @endif
+                </div>
+            </main>
+        @endforeach
     @endif
 </body>
 </html>

@@ -4640,6 +4640,33 @@ input {
     font-weight: 700;
 }
 
+.certificate-course-assessment-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 6px;
+}
+
+.certificate-course-assessment-add {
+    padding: 5px 9px;
+    border: 1px solid #168f91;
+    border-radius: 6px;
+    color: #168f91;
+    background: #fff;
+    font: inherit;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.certificate-course-assessment-add:hover {
+    background: #e7f7f6;
+}
+
+.certificate-course-assessment-add:disabled {
+    opacity: .55;
+    cursor: not-allowed;
+}
+
 .certificate-course-assessment-table-wrap {
     overflow-x: auto;
 }
@@ -4666,6 +4693,115 @@ input {
 
 .certificate-course-assessment-table select {
     width: 100%;
+}
+
+.certificate-course-assessment-point {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.certificate-course-assessment-label-editor {
+    flex: 1;
+    min-width: 0;
+}
+
+.certificate-course-assessment-label-editor > span {
+    display: block;
+    overflow-wrap: anywhere;
+}
+
+.certificate-course-assessment-label-editor input {
+    width: 100%;
+}
+
+.certificate-course-assessment-label-editor > button {
+    flex: 0 0 auto;
+    margin-top: 4px;
+    padding: 4px 7px;
+    border: 1px solid #168f91;
+    border-radius: 5px;
+    color: #168f91;
+    background: #fff;
+    font: inherit;
+    font-size: 9px;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.certificate-course-assessment-row-actions {
+    position: relative;
+    flex: 0 0 auto;
+}
+
+.certificate-course-assessment-menu-toggle {
+    display: grid;
+    width: 26px;
+    height: 26px;
+    padding: 3px;
+    place-items: center;
+    border: 0;
+    border-radius: 5px;
+    color: #506174;
+    background: transparent;
+    cursor: pointer;
+}
+
+.certificate-course-assessment-menu-toggle:hover,
+.certificate-course-assessment-menu-toggle:focus-visible {
+    color: #168f91;
+    background: #e7f7f6;
+}
+
+.certificate-course-assessment-menu-toggle svg {
+    width: 18px;
+    height: 18px;
+    fill: currentColor;
+}
+
+.certificate-course-assessment-menu {
+    position: absolute;
+    z-index: 20;
+    top: calc(100% + 2px);
+    right: 0;
+    display: none;
+    min-width: 90px;
+    padding: 4px;
+    border: 1px solid #dce8eb;
+    border-radius: 7px;
+    background: #fff;
+    box-shadow: 0 5px 14px rgb(34 63 77 / 15%);
+}
+
+.certificate-course-assessment-row-actions:hover .certificate-course-assessment-menu,
+.certificate-course-assessment-row-actions:focus-within .certificate-course-assessment-menu,
+.certificate-course-assessment-menu[data-open="true"] {
+    display: grid;
+}
+
+.certificate-course-assessment-menu button {
+    padding: 6px 8px;
+    border: 0;
+    border-radius: 4px;
+    color: #34495a;
+    background: #fff;
+    font: inherit;
+    font-size: 10px;
+    text-align: left;
+    cursor: pointer;
+}
+
+.certificate-course-assessment-menu button:hover,
+.certificate-course-assessment-menu button:focus-visible {
+    color: #168f91;
+    background: #e7f7f6;
+}
+
+.certificate-course-assessment-menu button:last-child:hover,
+.certificate-course-assessment-menu button:last-child:focus-visible {
+    color: #9c3d3d;
+    background: #fff0f0;
 }
 
 .certificate-course-assessment-unmapped {

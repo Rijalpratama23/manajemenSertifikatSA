@@ -282,19 +282,16 @@ class SertifikatController extends Controller
             ]);
         }
         if ($isCourseCertificate && $assessmentTemplate) {
-            $criterionKeys = array_keys($assessmentTemplate['criteria']);
             $validator->addRules([
-                'penilaian' => ['required', 'array:'.implode(',', $criterionKeys)],
+                'assessment_items' => ['required', 'array', 'min:1', 'max:50'],
+                'assessment_items.*' => ['required', 'array:label,grade'],
+                'assessment_items.*.label' => ['required', 'string', 'max:100'],
+                'assessment_items.*.grade' => [
+                    'required',
+                    'string',
+                    Rule::in(array_keys(config('course-assessments.grades', []))),
+                ],
             ]);
-            foreach ($criterionKeys as $criterionKey) {
-                $validator->addRules([
-                    'penilaian.'.$criterionKey => [
-                        'required',
-                        'string',
-                        Rule::in(array_keys(config('course-assessments.grades', []))),
-                    ],
-                ]);
-            }
         }
         $validator->after(function ($validator) use ($request, $isCourseCertificate, $assessmentTemplate) {
             if ($isCourseCertificate && ! $assessmentTemplate) {
@@ -427,11 +424,12 @@ class SertifikatController extends Controller
                     ->withInput();
             }
             $assessmentCriteria = [];
-            foreach ($assessmentTemplate['criteria'] as $criterionKey => $criterionLabel) {
+            $criterionIndex = 1;
+            foreach ($validated['assessment_items'] as $criterion) {
                 $assessmentCriteria[] = [
-                    'key' => $criterionKey,
-                    'label' => $criterionLabel,
-                    'grade' => $validated['penilaian'][$criterionKey],
+                    'key' => 'assessment_'.$criterionIndex++,
+                    'label' => trim($criterion['label']),
+                    'grade' => $criterion['grade'],
                 ];
             }
             $supportValues['assessment'] = [
@@ -572,6 +570,7 @@ class SertifikatController extends Controller
         if ($count === 1) {
             $issueYear = $issueYear ?: now()->format('Y');
             $normalized = $this->normalizeCertificateNumberYear($startingNumber, $issueYear);
+
             return [$normalized];
         }
 

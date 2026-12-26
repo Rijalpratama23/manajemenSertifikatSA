@@ -198,13 +198,18 @@ class CertificateIssuanceTest extends TestCase
             ->assertSee('name="data_pendukung[tanggal_ttd]"', false)
             ->assertSee('type="date"', false)
             ->assertSee('data-assessment-level="basic 3"', false)
+            ->assertSee('data-assessment-add', false)
+            ->assertSee('data-assessment-menu-toggle', false)
+            ->assertSee('data-assessment-edit', false)
+            ->assertSee('data-assessment-delete', false)
+            ->assertSee('name="assessment_items[__INDEX__][label]"', false)
             ->assertSeeInOrder([
                 'data-support-key="level"',
                 'data-support-key="tahun_ajaran"',
                 'data-support-key="prestasi"',
                 'data-support-key="nama_kursus"',
             ], false)
-            ->assertSee('name="penilaian[wiring]"', false);
+            ->assertSee('name="assessment_items[0][grade]"', false);
     }
 
     public function test_course_issue_page_explains_when_no_trainer_signature_is_available(): void
@@ -305,20 +310,34 @@ class CertificateIssuanceTest extends TestCase
                 'penyelenggara' => 'Sukarobot Academy',
                 'nilai' => '',
             ],
-            'penilaian' => [
-                'wiring' => 'A',
-                'programming' => 'B',
-                'creativity' => 'C',
-                'logic_thinking' => 'A',
-                'problem_solving' => 'B',
-                'presentation_project' => 'A',
+            'assessment_items' => [
+                ['label' => 'Pemrograman Robotik', 'grade' => 'B'],
+                ['label' => 'Creativity', 'grade' => 'C'],
+                ['label' => 'Logic Thinking', 'grade' => 'A'],
+                ['label' => 'Problem Solving', 'grade' => 'B'],
+                ['label' => 'Presentation Project', 'grade' => 'A'],
+                ['label' => 'Project Akhir', 'grade' => 'A'],
             ],
         ];
         $invalidGradeData = $issuanceData;
-        $invalidGradeData['penilaian']['wiring'] = 'Z';
+        $invalidGradeData['assessment_items'][0]['grade'] = 'Z';
+        $invalidLabelData = $issuanceData;
+        $invalidLabelData['assessment_items'][5]['label'] = '   ';
+        $emptyAssessmentData = $issuanceData;
+        $emptyAssessmentData['assessment_items'] = [];
         $this->actingAs($admin)
             ->post(route('certificate-issues.store'), $invalidGradeData)
-            ->assertSessionHasErrors('penilaian.wiring');
+            ->assertSessionHasErrors('assessment_items.0.grade');
+        $this->assertDatabaseCount('sertifikat', 0);
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $invalidLabelData)
+            ->assertSessionHasErrors('assessment_items.5.label');
+        $this->assertDatabaseCount('sertifikat', 0);
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $emptyAssessmentData)
+            ->assertSessionHasErrors('assessment_items');
         $this->assertDatabaseCount('sertifikat', 0);
 
         $this->actingAs($admin)
@@ -334,7 +353,10 @@ class CertificateIssuanceTest extends TestCase
         $this->assertSame('Basic 3', $certificate->data_pendukung['assessment']['level']);
         $this->assertSame('2026-12-20', $certificate->data_pendukung['tanggal_ttd']);
         $this->assertCount(6, $certificate->data_pendukung['assessment']['criteria']);
-        $this->assertSame('A', $certificate->data_pendukung['assessment']['criteria'][0]['grade']);
+        $this->assertSame('Pemrograman Robotik', $certificate->data_pendukung['assessment']['criteria'][0]['label']);
+        $this->assertSame('B', $certificate->data_pendukung['assessment']['criteria'][0]['grade']);
+        $this->assertSame('Project Akhir', $certificate->data_pendukung['assessment']['criteria'][5]['label']);
+        $this->assertSame('A', $certificate->data_pendukung['assessment']['criteria'][5]['grade']);
         $this->assertSame(17, $certificate->data_pendukung['trainer']['id']);
         $this->assertSame('Trainer Test', $certificate->data_pendukung['trainer']['name']);
         $this->assertSame(
@@ -412,6 +434,11 @@ class CertificateIssuanceTest extends TestCase
                         ['key' => 'konsep_desain', 'label' => 'Menetapkan Konsep Desain', 'grade' => 'B'],
                         ['key' => 'presentasi_karya', 'label' => 'Mempresentasikan Karya Desain', 'grade' => 'A'],
                         ['key' => 'prinsip_dasar_desain_ulang', 'label' => 'Mengaplikasikan Prinsip Dasar Desain', 'grade' => 'B'],
+                        ['key' => 'custom_1', 'label' => 'Project Akhir', 'grade' => 'A'],
+                        ['key' => 'custom_2', 'label' => 'Kreativitas Proyek', 'grade' => 'B'],
+                        ['key' => 'custom_3', 'label' => 'Kerapian Proyek', 'grade' => 'A'],
+                        ['key' => 'custom_4', 'label' => 'Dokumentasi Proyek', 'grade' => 'B'],
+                        ['key' => 'custom_5', 'label' => 'Presentasi Proyek', 'grade' => 'A'],
                     ],
                 ],
                 'trainer' => [
@@ -429,12 +456,15 @@ class CertificateIssuanceTest extends TestCase
             'courseCertificate' => true,
             'trainerSignature' => 'data:image/png;base64,',
         ])->render();
+        $this->assertSame(2, substr_count($html, '<main class="course-assessment-page">'));
         $this->assertStringContainsString('class="participant-identity"', $html);
         $this->assertStringContainsString('.participant-identity table { margin: 0 auto; border-collapse: collapse; }', $html);
         $this->assertStringContainsString('.participant-identity td { padding: 0 1.5mm 1.5mm 0; vertical-align: top; text-align: left; }', $html);
         $this->assertStringContainsString('<td>Nama</td>', $html);
         $this->assertStringContainsString('<td>Nomor Induk</td>', $html);
         $this->assertStringContainsString('DAFTAR NILAI', $html);
+        $this->assertStringContainsString('Lanjutan', $html);
+        $this->assertStringContainsString('Project Akhir', $html);
         $this->assertStringContainsString('.course-assessment-identity { position: absolute; top: 22mm; left: 11.5%; width: 42%; border-collapse: collapse; font-size: 12pt; font-weight: bold; }', $html);
         $this->assertStringContainsString('.course-assessment-table { position: absolute; top: 62mm; left: 11.5%; width: 78%; border-collapse: collapse; table-layout: fixed; }', $html);
         $this->assertStringContainsString('.course-assessment-signatures { position: absolute; top: 141mm; left: 11.5%; width: 78%; height: 32mm; border-collapse: collapse; text-align: center; }', $html);
@@ -470,7 +500,7 @@ class CertificateIssuanceTest extends TestCase
         $this->assertStringStartsWith('%PDF-', $pdf);
         $this->assertStringContainsString('/BaseFont /Times-Roman', $pdf);
         preg_match_all('/\/Type\s*\/Page\b/', $pdf, $pages);
-        $this->assertCount(2, $pages[0]);
+        $this->assertCount(3, $pages[0]);
     }
 
     public function test_manual_certificate_numbers_are_required_unique_and_batch_numbers_need_a_numeric_suffix(): void

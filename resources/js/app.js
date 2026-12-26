@@ -2075,6 +2075,134 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         }
     };
 
+    certificateIssuanceForm.querySelectorAll('[data-assessment-level]').forEach((fieldset) => {
+        if (!(fieldset instanceof HTMLFieldSetElement)) {
+            return;
+        }
+
+        const addButton = fieldset.querySelector('[data-assessment-add]');
+        const tableBody = fieldset.querySelector('.certificate-course-assessment-table tbody');
+        const rowTemplate = fieldset.querySelector('[data-assessment-custom-row-template]');
+        if (
+            !(addButton instanceof HTMLButtonElement)
+            || !(tableBody instanceof HTMLTableSectionElement)
+            || !(rowTemplate instanceof HTMLTemplateElement)
+        ) {
+            return;
+        }
+
+        const updateAddButton = () => {
+            addButton.disabled = fieldset.querySelectorAll('[data-assessment-row]').length >= 50;
+        };
+        const closeMenus = () => {
+            fieldset.querySelectorAll('[data-assessment-menu-toggle]').forEach((button) => {
+                if (button instanceof HTMLButtonElement) {
+                    button.setAttribute('aria-expanded', 'false');
+                    button.closest('.certificate-course-assessment-row-actions')
+                        ?.querySelector('[data-assessment-menu]')
+                        ?.removeAttribute('data-open');
+                }
+            });
+        };
+
+        addButton.addEventListener('click', () => {
+            const row = rowTemplate.content.firstElementChild?.cloneNode(true);
+            if (!(row instanceof HTMLTableRowElement)) {
+                return;
+            }
+
+            const indexes = Array.from(fieldset.querySelectorAll('[data-assessment-row-index]'))
+                .map((item) => Number.parseInt(item.dataset.assessmentRowIndex ?? '', 10))
+                .filter(Number.isInteger);
+            const nextIndex = indexes.length > 0 ? Math.max(...indexes) + 1 : 0;
+            row.dataset.assessmentRowIndex = String(nextIndex);
+            row.querySelectorAll('[name]').forEach((input) => {
+                const name = input.getAttribute('name');
+                if (name) {
+                    input.setAttribute('name', name.replace(/__INDEX__/g, String(nextIndex)));
+                }
+            });
+            tableBody.append(row);
+            updateAddButton();
+            row.querySelector('input')?.focus();
+        });
+
+        fieldset.addEventListener('click', (event) => {
+            const target = event.target;
+            if (!(target instanceof Element)) {
+                return;
+            }
+
+            const row = target.closest('[data-assessment-row]');
+            if (!(row instanceof HTMLTableRowElement)) {
+                return;
+            }
+
+            const menuToggle = target.closest('[data-assessment-menu-toggle]');
+            if (menuToggle instanceof HTMLButtonElement) {
+                const menu = row.querySelector('[data-assessment-menu]');
+                const open = menu instanceof HTMLElement && menu.dataset.open !== 'true';
+                closeMenus();
+                if (menu instanceof HTMLElement && open) {
+                    menu.dataset.open = 'true';
+                    menuToggle.setAttribute('aria-expanded', 'true');
+                }
+                return;
+            }
+
+            if (target.closest('[data-assessment-edit]')) {
+                const labelInput = row.querySelector('[data-assessment-label]');
+                const labelDisplay = row.querySelector('[data-assessment-label-display]');
+                const saveButton = row.querySelector('[data-assessment-label-save]');
+                if (
+                    labelInput instanceof HTMLInputElement
+                    && labelDisplay instanceof HTMLElement
+                    && saveButton instanceof HTMLButtonElement
+                ) {
+                    closeMenus();
+                    labelInput.hidden = false;
+                    labelInput.required = true;
+                    labelDisplay.hidden = true;
+                    saveButton.hidden = false;
+                    labelInput.focus();
+                    labelInput.select();
+                }
+                return;
+            }
+
+            if (target.closest('[data-assessment-label-save]')) {
+                const labelInput = row.querySelector('[data-assessment-label]');
+                const labelDisplay = row.querySelector('[data-assessment-label-display]');
+                const saveButton = row.querySelector('[data-assessment-label-save]');
+                if (
+                    labelInput instanceof HTMLInputElement
+                    && labelDisplay instanceof HTMLElement
+                    && saveButton instanceof HTMLButtonElement
+                ) {
+                    labelInput.value = labelInput.value.trim();
+                    if (!labelInput.reportValidity()) {
+                        return;
+                    }
+
+                    labelDisplay.textContent = labelInput.value;
+                    labelInput.required = false;
+                    labelInput.hidden = true;
+                    labelDisplay.hidden = false;
+                    saveButton.hidden = true;
+                }
+                return;
+            }
+
+            if (target.closest('[data-assessment-delete]')) {
+                row.remove();
+                closeMenus();
+                updateAddButton();
+            }
+        });
+
+        updateAddButton();
+    });
+
     const updatePreview = () => {
         if (
             !(typeSelect instanceof HTMLSelectElement)

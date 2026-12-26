@@ -6,8 +6,15 @@
 ])
 
 @php
-    $previousAssessmentGrades = collect($reissueCertificate?->data_pendukung['assessment']['criteria'] ?? [])
-        ->pluck('grade', 'key');
+    $reissueAssessmentCriteria = collect($reissueCertificate?->data_pendukung['assessment']['criteria'] ?? []);
+    $reissueAssessmentLevel = mb_strtolower(trim((string) preg_replace(
+        '/\s+/u',
+        ' ',
+        $reissueCertificate?->data_pendukung['assessment']['level']
+            ?? $reissueCertificate?->data_pendukung['level']
+            ?? '',
+    )));
+    $hasOldAssessmentRows = session()->hasOldInput('assessment_items_present');
 @endphp
 
 <section class="certificate-issuance-step certificate-issuance-details">
@@ -124,7 +131,28 @@
 
                 <div class="certificate-course-assessments" data-course-assessments>
                     @foreach ($courseAssessmentTemplates as $level => $assessment)
-                        @php($normalizedLevel = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $level))))
+                        @php
+                            $normalizedLevel = mb_strtolower(trim((string) preg_replace('/\s+/u', ' ', $level)));
+                            if ($hasOldAssessmentRows) {
+                                $assessmentRows = collect(old('assessment_items', []));
+                            } elseif (
+                                $reissueCertificate
+                                && $reissueAssessmentLevel === $normalizedLevel
+                                && $reissueAssessmentCriteria->isNotEmpty()
+                            ) {
+                                $assessmentRows = $reissueAssessmentCriteria->map(fn (array $criterion) => [
+                                    'label' => $criterion['label'] ?? '',
+                                    'grade' => $criterion['grade'] ?? '',
+                                ])->values();
+                            } else {
+                                $assessmentRows = collect($assessment['criteria'])
+                                    ->map(fn (string $label) => ['label' => $label, 'grade' => ''])
+                                    ->values();
+                            }
+                            $assessmentRows = $assessmentRows->map(
+                                fn ($criterion) => is_array($criterion) ? $criterion : [],
+                            );
+                        @endphp
                         <fieldset
                             class="certificate-course-assessment"
                             data-assessment-level="{{ $normalizedLevel }}"
@@ -132,6 +160,12 @@
                             hidden
                         >
                             <legend>{{ $assessment['title'] }} — Daftar Nilai</legend>
+                            <input type="hidden" name="assessment_items_present" value="1">
+                            <div class="certificate-course-assessment-actions">
+                                <button type="button" class="certificate-course-assessment-add" data-assessment-add>
+                                    + Tambah poin penilaian
+                                </button>
+                            </div>
                             <div class="certificate-course-assessment-table-wrap">
                                 <table class="certificate-course-assessment-table">
                                     <thead>
@@ -141,12 +175,60 @@
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        @foreach ($assessment['criteria'] as $criterionKey => $criterionLabel)
-                                            <tr>
-                                                <td>{{ $criterionLabel }}</td>
+                                        @foreach ($assessmentRows as $itemIndex => $criterion)
+                                            @php
+                                                $criterionLabel = is_scalar($criterion['label'] ?? null)
+                                                    ? (string) $criterion['label']
+                                                    : '';
+                                                $criterionGrade = is_scalar($criterion['grade'] ?? null)
+                                                    ? (string) $criterion['grade']
+                                                    : '';
+                                                $editLabel = $criterionLabel === ''
+                                                    || $errors->has('assessment_items.'.$itemIndex.'.label');
+                                            @endphp
+                                            <tr data-assessment-row data-assessment-row-index="{{ $itemIndex }}">
+                                                <td>
+                                                    <div class="certificate-course-assessment-point">
+                                                        <div class="certificate-course-assessment-label-editor">
+                                                            <span data-assessment-label-display @if ($editLabel) hidden @endif>{{ $criterionLabel }}</span>
+                                                            <input
+                                                                type="text"
+                                                                name="assessment_items[{{ $itemIndex }}][label]"
+                                                                maxlength="100"
+                                                                value="{{ $criterionLabel }}"
+                                                                placeholder="Nama poin penilaian"
+                                                                data-assessment-label
+                                                                @if (! $editLabel) hidden @else required @endif
+                                                            >
+                                                            <button type="button" data-assessment-label-save @if (! $editLabel) hidden @endif>Simpan</button>
+                                                        </div>
+                                                        @if ($errors->has('assessment_items.'.$itemIndex.'.label'))
+                                                            <small class="field-error">{{ $errors->first('assessment_items.'.$itemIndex.'.label') }}</small>
+                                                        @endif
+                                                        <div class="certificate-course-assessment-row-actions">
+                                                            <button
+                                                                type="button"
+                                                                class="certificate-course-assessment-menu-toggle"
+                                                                aria-label="Opsi {{ $criterionLabel ?: 'poin penilaian' }}"
+                                                                aria-expanded="false"
+                                                                data-assessment-menu-toggle
+                                                            >
+                                                                <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                                    <circle cx="12" cy="5" r="1.7"></circle>
+                                                                    <circle cx="12" cy="12" r="1.7"></circle>
+                                                                    <circle cx="12" cy="19" r="1.7"></circle>
+                                                                </svg>
+                                                            </button>
+                                                            <div class="certificate-course-assessment-menu" data-assessment-menu>
+                                                                <button type="button" data-assessment-edit>Edit</button>
+                                                                <button type="button" data-assessment-delete>Hapus</button>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                </td>
                                                 <td>
                                                     <select
-                                                        name="penilaian[{{ $criterionKey }}]"
+                                                        name="assessment_items[{{ $itemIndex }}][grade]"
                                                         required
                                                         data-assessment-grade
                                                     >
@@ -154,25 +236,72 @@
                                                         @foreach (config('course-assessments.grades', []) as $grade => $description)
                                                             <option
                                                                 value="{{ $grade }}"
-                                                                @selected((string) old('penilaian.'.$criterionKey, $previousAssessmentGrades->get($criterionKey, '')) === (string) $grade)
+                                                                @selected($criterionGrade === (string) $grade)
                                                             >{{ $grade }} — {{ $description }}</option>
                                                         @endforeach
                                                     </select>
-                                                    @error('penilaian.'.$criterionKey)
-                                                        <small class="field-error">{{ $message }}</small>
-                                                    @enderror
+                                                    @if ($errors->has('assessment_items.'.$itemIndex.'.grade'))
+                                                        <small class="field-error">{{ $errors->first('assessment_items.'.$itemIndex.'.grade') }}</small>
+                                                    @endif
                                                 </td>
                                             </tr>
                                         @endforeach
                                     </tbody>
                                 </table>
                             </div>
+                            <template data-assessment-custom-row-template>
+                                <tr data-assessment-row data-assessment-row-index="__INDEX__">
+                                    <td>
+                                        <div class="certificate-course-assessment-point">
+                                            <div class="certificate-course-assessment-label-editor">
+                                                <span data-assessment-label-display hidden></span>
+                                                <input
+                                                    type="text"
+                                                    name="assessment_items[__INDEX__][label]"
+                                                    maxlength="100"
+                                                    placeholder="Nama poin penilaian"
+                                                    data-assessment-label
+                                                    required
+                                                >
+                                                <button type="button" data-assessment-label-save>Simpan</button>
+                                            </div>
+                                            <div class="certificate-course-assessment-row-actions">
+                                                <button
+                                                    type="button"
+                                                    class="certificate-course-assessment-menu-toggle"
+                                                    aria-label="Opsi poin penilaian"
+                                                    aria-expanded="false"
+                                                    data-assessment-menu-toggle
+                                                >
+                                                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                                                        <circle cx="12" cy="5" r="1.7"></circle>
+                                                        <circle cx="12" cy="12" r="1.7"></circle>
+                                                        <circle cx="12" cy="19" r="1.7"></circle>
+                                                    </svg>
+                                                </button>
+                                                <div class="certificate-course-assessment-menu" data-assessment-menu>
+                                                    <button type="button" data-assessment-edit>Edit</button>
+                                                    <button type="button" data-assessment-delete>Hapus</button>
+                                                </div>
+                                            </div>
+                                        </div>
+                                    </td>
+                                    <td>
+                                        <select name="assessment_items[__INDEX__][grade]" required data-assessment-grade>
+                                            <option value="">Pilih nilai</option>
+                                            @foreach (config('course-assessments.grades', []) as $grade => $description)
+                                                <option value="{{ $grade }}">{{ $grade }} — {{ $description }}</option>
+                                            @endforeach
+                                        </select>
+                                    </td>
+                                </tr>
+                            </template>
                         </fieldset>
                     @endforeach
                     <p class="certificate-course-assessment-unmapped" data-assessment-unmapped hidden>
                         Format penilaian untuk level kursus ini belum tersedia. Sertifikat tidak dapat diterbitkan sebelum level dipetakan.
                     </p>
-                    @error('penilaian') <small class="field-error">{{ $message }}</small> @enderror
+                    @error('assessment_items') <small class="field-error">{{ $message }}</small> @enderror
                 </div>
             @endif
         </fieldset>
