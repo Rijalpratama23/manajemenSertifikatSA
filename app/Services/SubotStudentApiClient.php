@@ -13,6 +13,20 @@ class SubotStudentApiClient
 
     public function syncAll(SubotStudentIntegrationService $integration): int
     {
+        return $this->sync([], $integration);
+    }
+
+    public function syncByIds(array $studentIds, SubotStudentIntegrationService $integration): int
+    {
+        if ($studentIds === []) {
+            return 0;
+        }
+
+        return $this->sync(['student_ids' => array_values(array_unique($studentIds))], $integration);
+    }
+
+    private function sync(array $filters, SubotStudentIntegrationService $integration): int
+    {
         $baseUrl = rtrim((string) config('services.subot.base_url'), '/');
         $staticToken = trim((string) config('services.subot.api_token'));
         $usesOAuth = $staticToken === '' && $this->oauthTokenProvider->isConfigured();
@@ -36,7 +50,7 @@ class SubotStudentApiClient
         $endpoint = $baseUrl.'/api/v1/certificate/students';
 
         do {
-            $query = ['per_page' => 100];
+            $query = ['per_page' => 100, ...$filters];
             if ($cursor !== null) {
                 $query['cursor'] = $cursor;
             }

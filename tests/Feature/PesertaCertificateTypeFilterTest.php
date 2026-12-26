@@ -9,6 +9,7 @@ use App\Models\JenisSertifikat;
 use App\Models\Peserta;
 use App\Models\Sertifikat;
 use App\Models\TemplateSertifikat;
+use App\Services\CourseParticipantSyncService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Queue;
@@ -57,6 +58,33 @@ class PesertaCertificateTypeFilterTest extends TestCase
             });
 
         Schema::dropIfExists('kursus');
+    }
+
+    public function test_all_types_shows_nis_for_subot_managed_participants(): void
+    {
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-all-types-subot-nis-test',
+            'password_hash' => 'password',
+        ]);
+        $participant = Peserta::query()->create([
+            'id_eksternal' => '45dd6728-3102-43b6-bc37-88c59330534d',
+            'sumber' => 'subot',
+            'nis' => '20230040150',
+            'nama' => 'Dadan Testing New',
+            'terdaftar_kursus' => true,
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('participants.index'))
+            ->assertOk()
+            ->assertSee('20230040150')
+            ->assertViewHas('participants', function ($participants) use ($participant): bool {
+                return $participants->contains(
+                    fn (Peserta $candidate) => $candidate->is($participant)
+                        && (string) $candidate->nis === '20230040150',
+                );
+            });
     }
 
     public function test_course_type_reads_participants_from_course_table(): void
@@ -145,6 +173,7 @@ class PesertaCertificateTypeFilterTest extends TestCase
         ]);
         $courseType = $this->createCertificateType('KURSUS', 'Kursus');
         $template = $this->createTemplate($courseType);
+        app(CourseParticipantSyncService::class)->sync();
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.create'))
@@ -277,7 +306,7 @@ class PesertaCertificateTypeFilterTest extends TestCase
             ->assertOk()
             ->assertSee('Tambah Peserta Kursus')
             ->assertSee('data-participant-form-context="course"', false)
-            ->assertSee('Wajib diisi • Digunakan untuk identitas dan sinkronisasi peserta Kursus.');
+            ->assertSee('Wajib untuk input manual. Data dari Subot dapat belum memiliki NIS.');
 
         $this->from(route('participants.index', ['jenis' => $courseType->id_jenis]))
             ->post(route('participants.store'), [

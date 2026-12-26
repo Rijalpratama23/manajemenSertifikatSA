@@ -118,11 +118,12 @@ class CertificateIssuanceTest extends TestCase
         $this->get(route('certificate-issues.preview', $certificate))
             ->assertOk()
             ->assertHeader('content-type', 'application/pdf')
-            ->assertHeader('content-disposition', 'inline; filename="MAGANG-2026-0123.pdf"');
+            ->assertHeader('content-disposition', 'inline; filename="Doni-Prasetyo-MAGANG-2026-0123.pdf"');
 
         $this->actingAs($admin)
             ->get(route('certificate-issues.download', $certificate))
-            ->assertOk();
+            ->assertOk()
+            ->assertDownload('Doni-Prasetyo-MAGANG-2026-0123.pdf');
 
         $this->get(route('certificates.verify', $certificate->token_publik))
             ->assertOk()

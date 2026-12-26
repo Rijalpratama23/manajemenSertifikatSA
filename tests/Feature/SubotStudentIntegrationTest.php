@@ -68,7 +68,7 @@ class SubotStudentIntegrationTest extends TestCase
         $this->assertDatabaseCount('subot_webhook_events', 1);
     }
 
-    public function test_course_participant_page_refresh_syncs_subot_and_places_new_students_first(): void
+    public function test_course_participant_page_refreshes_subot_data_for_saved_students(): void
     {
         $olderParticipant = Peserta::query()->create([
             'nama' => 'Peserta Lama',
@@ -77,13 +77,16 @@ class SubotStudentIntegrationTest extends TestCase
             'terdaftar_kursus' => true,
         ]);
         $olderParticipant->forceFill(['dibuat_pada' => now()->subDays(2)])->save();
+        $studentId = '8a3512cb-3592-4c48-bc36-0da480945cca';
         $matchingParticipant = Peserta::query()->create([
+            'id_eksternal' => $studentId,
+            'sumber' => 'subot',
             'nama' => 'Nama Lama Sebelum Sinkronisasi',
-            'email' => 'matching@example.test',
-            'nis' => '000012349999',
+            'nis' => null,
+            'terdaftar_kursus' => true,
         ]);
         $matchingParticipant->forceFill(['dibuat_pada' => now()->subDay()])->save();
-        $this->fakeStudentApiSync('Siswa Subot Baru', '8a3512cb-3592-4c48-bc36-0da480945cca');
+        $this->fakeStudentApiSync('Siswa Subot Baru', $studentId);
 
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',
@@ -95,8 +98,12 @@ class SubotStudentIntegrationTest extends TestCase
         $coursePage = $this->actingAs($admin)
             ->get(route('participants.index', ['jenis' => $courseType->id_jenis]))
             ->assertOk();
-        $coursePage->assertViewHas('participants', function ($participants): bool {
-            return $participants->first()->id_eksternal === '8a3512cb-3592-4c48-bc36-0da480945cca';
+        $coursePage->assertViewHas('participants', function ($participants) use ($studentId): bool {
+            return $participants->contains(
+                fn (Peserta $participant) => $participant->id_eksternal === $studentId
+                    && $participant->nama === 'Siswa Subot Baru'
+                    && $participant->nis === '000012349999',
+            );
         });
 
         $this->actingAs($admin)
@@ -104,8 +111,9 @@ class SubotStudentIntegrationTest extends TestCase
             ->assertOk();
 
         $this->assertDatabaseHas('peserta', [
-            'id_eksternal' => '8a3512cb-3592-4c48-bc36-0da480945cca',
+            'id_eksternal' => $studentId,
             'nama' => 'Siswa Subot Baru',
+            'nis' => '000012349999',
             'terdaftar_kursus' => true,
         ]);
         $this->assertDatabaseCount('peserta', 2);
@@ -113,13 +121,15 @@ class SubotStudentIntegrationTest extends TestCase
 
     public function test_course_participant_page_syncs_students_without_nis_as_null(): void
     {
+        $studentId = 'ebda4270-b590-456d-bf36-11fb59556dcb';
         Peserta::query()->create([
-            'nama' => 'Peserta Tanpa NIS Lama',
-            'email' => 'tanpa-nis-lama@example.test',
-            'nis' => '',
+            'id_eksternal' => $studentId,
+            'sumber' => 'subot',
+            'nama' => 'Siswa Subot Tanpa NIS Lama',
+            'nis' => null,
             'terdaftar_kursus' => true,
         ]);
-        $this->fakeStudentApiSync('Siswa Subot Tanpa NIS', 'ebda4270-b590-456d-bf36-11fb59556dcb', '');
+        $this->fakeStudentApiSync('Siswa Subot Tanpa NIS', $studentId, '');
 
         $admin = Admin::query()->create([
             'nama' => 'Admin Test',
@@ -132,15 +142,16 @@ class SubotStudentIntegrationTest extends TestCase
             ->get(route('participants.index', ['jenis' => $courseType->id_jenis]))
             ->assertOk()
             ->assertViewHas('participants', function ($participants): bool {
-                return $participants->first()->id_eksternal === 'ebda4270-b590-456d-bf36-11fb59556dcb';
+                return $participants->first()->id_eksternal === 'ebda4270-b590-456d-bf36-11fb59556dcb'
+                    && $participants->first()->nis === null;
             });
 
         $this->assertDatabaseHas('peserta', [
-            'id_eksternal' => 'ebda4270-b590-456d-bf36-11fb59556dcb',
+            'id_eksternal' => $studentId,
             'nama' => 'Siswa Subot Tanpa NIS',
             'nis' => null,
         ]);
-        $this->assertDatabaseCount('peserta', 2);
+        $this->assertDatabaseCount('peserta', 1);
     }
 
     public function test_student_with_nis_linked_to_another_subot_id_is_imported_without_overwriting_existing_mapping(): void
@@ -224,6 +235,79 @@ class SubotStudentIntegrationTest extends TestCase
         Http::assertNothingSent();
         $this->assertDatabaseMissing('peserta', [
             'id_eksternal' => 'f2955ad0-ed60-4a2d-b1ab-7e6740c5925f',
+        ]);
+    }
+
+    public function test_course_participant_page_syncs_an_updated_nis_for_an_existing_subot_student(): void
+    {
+        $studentId = '51e37b0e-d4e1-49a5-82a8-574c11b7753f';
+        Peserta::query()->create([
+            'id_eksternal' => $studentId,
+            'sumber' => 'subot',
+            'nama' => 'Dadan Testing New',
+            'terdaftar_kursus' => true,
+        ]);
+        $this->fakeStudentApiSync('Dadan Testing New', $studentId, '20230040150');
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-subot-nis-refresh-test',
+            'password_hash' => 'password',
+        ]);
+        $courseType = JenisSertifikat::query()->where('kode', 'KURSUS')->firstOrFail();
+
+        $this->actingAs($admin)
+            ->get(route('participants.index', ['jenis' => $courseType->id_jenis]))
+            ->assertOk()
+            ->assertSee('20230040150');
+        Http::assertSent(function (\Illuminate\Http\Client\Request $request) use ($studentId): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return ($query['student_ids'][0] ?? null) === $studentId;
+        });
+
+        $this->assertDatabaseHas('peserta', [
+            'id_eksternal' => $studentId,
+            'nis' => 20230040150,
+        ]);
+        $this->assertSame(
+            1,
+            Peserta::query()->where('id_eksternal', $studentId)->count(),
+        );
+    }
+
+    public function test_partial_course_participant_refresh_syncs_visible_subot_students(): void
+    {
+        $studentId = '4ec44c88-0556-455d-b646-c39054b60c9a';
+        Peserta::query()->create([
+            'id_eksternal' => $studentId,
+            'sumber' => 'subot',
+            'nama' => 'Dadan Testing New',
+            'terdaftar_kursus' => true,
+        ]);
+        $this->fakeStudentApiSync('Dadan Testing New', $studentId, '20230040122');
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-subot-partial-nis-refresh-test',
+            'password_hash' => 'password',
+        ]);
+        $courseType = JenisSertifikat::query()->where('kode', 'KURSUS')->firstOrFail();
+
+        $response = $this->actingAs($admin)
+            ->getJson(route('participants.index', [
+                'jenis' => $courseType->id_jenis,
+                'partial' => 1,
+            ]))
+            ->assertOk();
+        $this->assertStringContainsString('20230040122', $response->json('table'));
+        Http::assertSent(function (\Illuminate\Http\Client\Request $request) use ($studentId): bool {
+            parse_str((string) parse_url($request->url(), PHP_URL_QUERY), $query);
+
+            return ($query['student_ids'][0] ?? null) === $studentId;
+        });
+
+        $this->assertDatabaseHas('peserta', [
+            'id_eksternal' => $studentId,
+            'nis' => 20230040122,
         ]);
     }
 

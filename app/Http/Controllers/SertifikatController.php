@@ -668,8 +668,14 @@ class SertifikatController extends Controller
 
     private function certificateFilename(Sertifikat $sertifikat): string
     {
-        $filename = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->nomor_sertifikat);
-        $filename = trim($filename ?: '', '.-');
+        $studentName = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->peserta?->nama ?? '');
+        $studentName = trim($studentName ?: '', '.-');
+        $certificateNumber = preg_replace('/[^A-Za-z0-9._-]+/', '-', $sertifikat->nomor_sertifikat);
+        $certificateNumber = trim($certificateNumber ?: '', '.-');
+        $filename = implode('-', array_filter(
+            [$studentName, $certificateNumber],
+            fn (string $part) => $part !== '',
+        ));
 
         return ($filename !== '' ? $filename : 'sertifikat').'.pdf';
     }

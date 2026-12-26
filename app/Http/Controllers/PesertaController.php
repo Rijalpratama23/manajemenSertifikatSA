@@ -51,19 +51,6 @@ class PesertaController extends Controller
 
         if (in_array($selectedTypeCode, ['KURSUS', '34'], true)) {
             $isCourseView = true;
-            if (! $request->boolean('partial')) {
-                try {
-                    $subotStudentApiClient->syncAll($subotStudentIntegration);
-                } catch (ConnectionException|RuntimeException|ValidationException $exception) {
-                    logger()->error('Gagal menyinkronkan peserta Kursus dari Manajemen Subot.', [
-                        'exception' => $exception->getMessage(),
-                    ]);
-                    session()->flash(
-                        'error',
-                        'Data Subot belum berhasil diperbarui. Daftar menampilkan data yang sudah tersimpan; silakan coba lagi.',
-                    );
-                }
-            }
             $courseParticipantSync->sync();
             $participants = Peserta::query()
                 ->where(function ($query) {
@@ -89,6 +76,37 @@ class PesertaController extends Controller
                 ->orderBy('id_peserta', $sort === 'oldest' ? 'asc' : 'desc')
                 ->paginate($perPage)
                 ->withQueryString();
+
+            $studentIds = $participants->getCollection()
+                ->pluck('id_eksternal')
+                ->filter()
+                ->unique()
+                ->values()
+                ->all();
+            if ($studentIds !== []) {
+                try {
+                    $subotStudentApiClient->syncByIds($studentIds, $subotStudentIntegration);
+                } catch (ConnectionException|RuntimeException|ValidationException $exception) {
+                    logger()->error('Gagal menyinkronkan peserta Kursus dari Manajemen Subot.', [
+                        'exception' => $exception->getMessage(),
+                    ]);
+                    session()->flash(
+                        'error',
+                        'Data Subot belum berhasil diperbarui. Daftar menampilkan data yang sudah tersimpan; silakan coba lagi.',
+                    );
+                }
+
+                $latestParticipants = Peserta::query()
+                    ->whereIn('id_eksternal', $studentIds)
+                    ->withCount('sertifikat')
+                    ->with(['sertifikat:id_sertifikat,id_peserta,id_jenis,status'])
+                    ->get()
+                    ->keyBy('id_eksternal');
+                $participants->setCollection($participants->getCollection()->map(
+                    fn (Peserta $participant) => $latestParticipants->get($participant->id_eksternal)
+                        ?? $participant,
+                ));
+            }
 
             $participants->getCollection()->transform(function ($course) {
                 $course->source = $course->id_eksternal ? 'kursus' : 'peserta-kursus';
@@ -118,7 +136,6 @@ class PesertaController extends Controller
             $combined = collect();
 
             foreach ($regularParticipants as $participant) {
-                $participant->setAttribute('nis', null);
                 $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta');
                 $combined->put('peserta:'.strtolower(trim((string) $participant->nama)), $participant);
             }
