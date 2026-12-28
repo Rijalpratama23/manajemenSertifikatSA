@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Imports\PesertaImport;
 use App\Models\JenisSertifikat;
 use App\Models\Peserta;
+use App\Models\SkillinProgram;
 use App\Services\CourseParticipantSyncService;
 use App\Services\SubotStudentApiClient;
 use App\Services\SubotStudentIntegrationService;
@@ -35,6 +36,7 @@ class PesertaController extends Controller
         $validated = $request->validate([
             'search' => ['nullable', 'string', 'max:150'],
             'jenis' => ['nullable', 'integer', Rule::exists('jenis_sertifikat', 'id_jenis')],
+            'program' => ['nullable', 'integer', Rule::exists('skillin_programs', 'id')],
             'per_page' => ['nullable', Rule::in(['10', '25', '50'])],
             'sort' => ['nullable', Rule::in(['newest', 'oldest'])],
             'edit' => ['nullable', 'integer', Rule::exists('peserta', 'id_peserta')],
@@ -48,6 +50,10 @@ class PesertaController extends Controller
         $selectedTypeCode = $selectedType !== ''
             ? JenisSertifikat::query()->whereKey((int) $selectedType)->value('kode')
             : null;
+        $selectedSkillinProgram = (string) ($validated['program'] ?? '');
+        $skillinPrograms = $selectedTypeCode === 'SKILLIN'
+            ? SkillinProgram::query()->whereHas('peserta')->orderBy('name')->get(['id', 'name'])
+            : collect();
 
         if (in_array($selectedTypeCode, ['KURSUS', '34'], true)) {
             $isCourseView = true;
@@ -109,7 +115,9 @@ class PesertaController extends Controller
             }
 
             $participants->getCollection()->transform(function ($course) {
-                $course->source = $course->id_eksternal ? 'kursus' : 'peserta-kursus';
+                $course->source = ($course->lms_skillin_user_id ?? null)
+                    ? 'skillin'
+                    : ($course->id_eksternal ? 'kursus' : 'peserta-kursus');
                 return $course;
             });
             $editParticipant = isset($validated['edit'])
@@ -136,7 +144,12 @@ class PesertaController extends Controller
             $combined = collect();
 
             foreach ($regularParticipants as $participant) {
-                $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta');
+                $participant->setAttribute(
+                    'source',
+                    $participant->lms_skillin_user_id
+                        ? 'skillin'
+                        : ($participant->id_eksternal ? 'kursus' : 'peserta'),
+                );
                 $combined->put('peserta:'.strtolower(trim((string) $participant->nama)), $participant);
             }
 
@@ -146,7 +159,12 @@ class PesertaController extends Controller
                 if ($combined->has($key)) {
                     $participant = $combined->get($key);
                     $participant->setAttribute('nis', $course->nis);
-                    $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta-kursus');
+                    $participant->setAttribute(
+                        'source',
+                        $participant->lms_skillin_user_id
+                            ? 'skillin'
+                            : ($participant->id_eksternal ? 'kursus' : 'peserta-kursus'),
+                    );
                     $combined->put($key, $participant);
                 } else {
                     $course->id_peserta = null;
@@ -195,6 +213,10 @@ class PesertaController extends Controller
         } else {
             $participants = Peserta::query()
                 ->withCount('sertifikat')
+                ->when($selectedTypeCode === 'SKILLIN', fn ($query) => $query->with([
+                    'skillinPrograms:id,name',
+                    'skillinCertificates.program:id,name',
+                ]))
                 ->when($search !== '', function ($query) use ($search) {
                     $query->where(function ($query) use ($search) {
                         $query->where('nama', 'like', "%{$search}%")
@@ -211,6 +233,13 @@ class PesertaController extends Controller
                         fn ($typeQuery) => $typeQuery->where('jenis_sertifikat.id_jenis', $selectedType),
                     );
                 }))
+                ->when($selectedTypeCode === 'SKILLIN', fn ($query) => $query->whereHas(
+                    'skillinPrograms',
+                    fn ($programQuery) => $programQuery->when(
+                        $selectedSkillinProgram !== '',
+                        fn ($programQuery) => $programQuery->where('skillin_programs.id', $selectedSkillinProgram),
+                    ),
+                ))
                 ->orderBy('dibuat_pada', $sort === 'oldest' ? 'asc' : 'desc')
                 ->orderBy('id_peserta', $sort === 'oldest' ? 'asc' : 'desc')
                 ->paginate($perPage)
@@ -226,7 +255,12 @@ class PesertaController extends Controller
             $participants->getCollection()->transform(function (Peserta $participant) use ($courseNisByName) {
                 $course = $courseNisByName->get(strtolower(trim((string) $participant->nama)));
                 $participant->setAttribute('nis', $course?->nis ?? $participant->nis);
-                $participant->setAttribute('source', $participant->id_eksternal ? 'kursus' : 'peserta');
+                $participant->setAttribute(
+                    'source',
+                    $participant->lms_skillin_user_id
+                        ? 'skillin'
+                        : ($participant->id_eksternal ? 'kursus' : 'peserta'),
+                );
                 return $participant;
             });
 
@@ -237,17 +271,20 @@ class PesertaController extends Controller
 
         $certificateTypes = JenisSertifikat::query()
             ->where('aktif', true)
-            ->whereIn('kode', ['KURSUS', '34', 'PKL', 'MAGANG', 'UJIKOM', 'LPK'])
+            ->whereIn('kode', ['KURSUS', '34', 'PKL', 'MAGANG', 'UJIKOM', 'LPK', 'SKILLIN'])
             ->get(['id_jenis', 'kode', 'nama_jenis'])
             ->sortBy(fn (JenisSertifikat $certificateType) =>
-                ['KURSUS' => 1, '34' => 1, 'PKL' => 2, 'MAGANG' => 3, 'UJIKOM' => 4, 'LPK' => 5][$certificateType->kode]
+                ['KURSUS' => 1, '34' => 1, 'PKL' => 2, 'MAGANG' => 3, 'UJIKOM' => 4, 'LPK' => 5, 'SKILLIN' => 6][$certificateType->kode]
             )
             ->values();
         $selectedCertificateTypeName = $selectedType !== ''
             ? ($certificateTypes->firstWhere('id_jenis', (int) $selectedType)?->nama_jenis)
             : null;
 
-        if ($editParticipant?->id_eksternal !== null) {
+        if (
+            $editParticipant?->id_eksternal !== null
+            || $editParticipant?->lms_skillin_user_id !== null
+        ) {
             $editParticipant = null;
         }
 
@@ -256,6 +293,8 @@ class PesertaController extends Controller
                 'table' => view('components.admin.participant-table', [
                     'participants' => $participants,
                     'isCourseView' => $isCourseView,
+                    'showProgram' => $selectedTypeCode === 'SKILLIN',
+                    'selectedSkillinProgram' => $selectedSkillinProgram,
                 ])->render(),
                 'footer' => view('participants.partials.pagination', [
                     'participants' => $participants,
@@ -288,10 +327,13 @@ class PesertaController extends Controller
         return view('participants.index', compact(
             'participants',
             'certificateTypes',
+            'skillinPrograms',
             'participantSearchSuggestions',
             'selectedCertificateTypeName',
             'search',
             'selectedType',
+            'selectedTypeCode',
+            'selectedSkillinProgram',
             'perPage',
             'sort',
             'editParticipant',
@@ -311,6 +353,12 @@ class PesertaController extends Controller
         $type = $typeId !== null
             ? JenisSertifikat::query()->find($typeId, ['id_jenis', 'kode'])
             : null;
+        if ($type?->kode === 'SKILLIN') {
+            return redirect()
+                ->route('participants.index', ['jenis' => $type->id_jenis])
+                ->with('error', 'Data peserta Pelatihan Skillin dikelola melalui sinkronisasi LMS.');
+        }
+
         $isCourseContext = $type && in_array($type->kode, ['KURSUS', '34'], true);
         $validated = $request->validate([
             ...$this->participantRules(null, $isCourseContext),
@@ -343,10 +391,10 @@ class PesertaController extends Controller
 
     public function edit(Peserta $peserta): View|RedirectResponse
     {
-        if ($peserta->id_eksternal !== null) {
+        if ($peserta->id_eksternal !== null || $peserta->lms_skillin_user_id !== null) {
             return redirect()
                 ->route('participants.index')
-                ->with('error', 'Data peserta yang berasal dari Subot dikelola di sistem Subot.');
+                ->with('error', 'Data peserta yang berasal dari sistem terintegrasi dikelola di sistem sumbernya.');
         }
 
         return view('participants.edit', ['participant' => $peserta]);
@@ -357,12 +405,17 @@ class PesertaController extends Controller
         $typeId = $request->input('jenis');
         $typeId = is_scalar($typeId) && is_numeric($typeId) ? (int) $typeId : null;
         $selectedType = $typeId !== null
-            ? JenisSertifikat::query()->find($typeId, ['id_jenis'])
+            ? JenisSertifikat::query()->find($typeId, ['id_jenis', 'kode'])
             : null;
-        if ($peserta->id_eksternal !== null) {
+        if ($peserta->id_eksternal !== null || $peserta->lms_skillin_user_id !== null) {
             return redirect()
                 ->route('participants.index', $selectedType ? ['jenis' => $selectedType->id_jenis] : [])
-                ->with('error', 'Data peserta yang berasal dari Subot dikelola di sistem Subot.');
+                ->with('error', 'Data peserta yang berasal dari sistem terintegrasi dikelola di sistem sumbernya.');
+        }
+        if ($selectedType?->kode === 'SKILLIN') {
+            return redirect()
+                ->route('participants.index', ['jenis' => $selectedType->id_jenis])
+                ->with('error', 'Peserta Pelatihan Skillin hanya dapat ditambahkan melalui sinkronisasi LMS.');
         }
 
         $validator = Validator::make($request->all(), [
@@ -414,10 +467,10 @@ class PesertaController extends Controller
         ]);
         $selectedTypeId = $validated['jenis'] ?? null;
 
-        if ($peserta->id_eksternal !== null) {
+        if ($peserta->id_eksternal !== null || $peserta->lms_skillin_user_id !== null) {
             return redirect()
                 ->route('participants.index', $selectedTypeId ? ['jenis' => $selectedTypeId] : [])
-                ->with('error', 'Data peserta yang berasal dari Subot dikelola di sistem Subot.');
+                ->with('error', 'Data peserta yang berasal dari sistem terintegrasi dikelola di sistem sumbernya.');
         }
 
         if ($peserta->sertifikat()->exists()) {
@@ -438,6 +491,14 @@ class PesertaController extends Controller
             'file' => ['required', 'file', 'mimes:xlsx,xls,csv', 'max:5120'],
             'jenis' => ['nullable', 'integer', Rule::exists('jenis_sertifikat', 'id_jenis')],
         ]);
+        $type = isset($validated['jenis'])
+            ? JenisSertifikat::query()->findOrFail($validated['jenis'], ['id_jenis', 'kode'])
+            : null;
+        if ($type?->kode === 'SKILLIN') {
+            return redirect()
+                ->route('participants.index', ['jenis' => $type->id_jenis])
+                ->with('error', 'Data peserta Pelatihan Skillin dikelola melalui sinkronisasi LMS.');
+        }
 
         $import = new PesertaImport(isset($validated['jenis']) ? (int) $validated['jenis'] : null);
         Excel::import($import, $validated['file']);

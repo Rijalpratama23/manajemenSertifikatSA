@@ -2046,6 +2046,58 @@ input {
     box-shadow: 0 20px 60px rgb(23 43 50 / 22%);
 }
 
+.skillin-certificate-modal {
+    width: min(100% - 32px, 620px);
+}
+
+.skillin-certificate-list {
+    display: grid;
+    gap: 10px;
+    margin: 18px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.skillin-certificate-list-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 12px;
+    border: 1px solid #e1eaec;
+    border-radius: 12px;
+}
+
+.skillin-certificate-program {
+    display: grid;
+    gap: 4px;
+    color: #354151;
+    font-size: 12px;
+}
+
+.skillin-certificate-program small {
+    color: #7d8796;
+}
+
+.skillin-certificate-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+}
+
+.skillin-certificate-modal .participant-modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    margin-top: 16px;
+}
+
+@media (max-width: 560px) {
+    .skillin-certificate-list-item {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+}
+
 .participant-modal::backdrop {
     background: rgb(31 57 65 / 36%);
     backdrop-filter: blur(1px);

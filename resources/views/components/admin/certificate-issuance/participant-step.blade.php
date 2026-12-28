@@ -1,8 +1,17 @@
-@props(['peserta', 'reissueCertificate' => null])
+@props(['peserta', 'skillinPrograms', 'reissueCertificate' => null])
 
 <section class="certificate-issuance-step">
     <h2><span>2</span> Peserta</h2>
     <p class="certificate-issuance-participant-hint" data-issuance-participant-hint>Pilih jenis sertifikat untuk melihat peserta yang dapat dipilih.</p>
+    <div class="certificate-issuance-participant-search" data-skillin-program-filter-container hidden>
+        <label for="issuance-skillin-program">Filter program Skillin</label>
+        <select id="issuance-skillin-program" data-skillin-program-filter disabled>
+            <option value="">Semua Program</option>
+            @foreach ($skillinPrograms as $program)
+                <option value="{{ $program->id }}">{{ $program->name }}</option>
+            @endforeach
+        </select>
+    </div>
     <div class="certificate-issuance-participant-search" data-issuance-participant-search-container hidden>
         <label class="visually-hidden" for="issuance-participant-search">Cari nama atau NIS peserta</label>
         <div class="certificate-issuance-participant-search-field">
@@ -48,6 +57,8 @@
                 class="certificate-issuance-participant"
                 data-issuance-participant-row
                 data-course-participant="{{ $item->terdaftar_kursus || (! $item->id_eksternal && $item->nis) ? 'true' : 'false' }}"
+                data-skillin-participant="{{ $item->lms_skillin_user_id ? 'true' : 'false' }}"
+                data-skillin-program-ids="{{ $item->skillinPrograms->pluck('id')->implode(',') }}"
                 data-issued-types="{{ $item->sertifikat->where('status', \App\Models\Sertifikat::STATUS_AKTIF)->pluck('id_jenis')->implode(',') }}"
             >
                 <input

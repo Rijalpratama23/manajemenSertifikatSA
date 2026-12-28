@@ -32,17 +32,22 @@
                         <p class="certificate-type-search-error" role="alert" data-participant-search-error hidden></p>
                     </div>
                     <input type="hidden" name="jenis" value="{{ $selectedType }}">
+                    @if ($selectedTypeCode === 'SKILLIN')
+                        <input type="hidden" name="program" value="{{ $selectedSkillinProgram }}">
+                    @endif
                     <input type="hidden" name="per_page" value="{{ $perPage }}">
                     <input type="hidden" name="sort" value="{{ $sort }}">
                 </form>
-                <div class="participants-action-group">
-                    <button class="participant-primary-button" type="button" data-open-participant-modal>Tambah Peserta</button>
-                    <a
-                        class="participant-secondary-button"
-                        href="{{ route('participants.template.download', $selectedType !== '' ? ['jenis' => $selectedType] : []) }}"
-                    >Unduh Template</a>
-                </div>
-                <x-admin.participant-import :selected-type="$selectedType" />
+                @if ($selectedTypeCode !== 'SKILLIN')
+                    <div class="participants-action-group">
+                        <button class="participant-primary-button" type="button" data-open-participant-modal>Tambah Peserta</button>
+                        <a
+                            class="participant-secondary-button"
+                            href="{{ route('participants.template.download', $selectedType !== '' ? ['jenis' => $selectedType] : []) }}"
+                        >Unduh Template</a>
+                    </div>
+                    <x-admin.participant-import :selected-type="$selectedType" />
+                @endif
             </div>
         </header>
 
@@ -57,6 +62,17 @@
                     <input type="hidden" name="sort" value="{{ $sort }}">
                     @if ($selectedType !== '')
                         <input type="hidden" name="jenis" value="{{ $selectedType }}">
+                    @endif
+                    @if ($selectedTypeCode === 'SKILLIN')
+                        <label for="participants-program">Program:</label>
+                        <select id="participants-program" name="program">
+                            <option value="">Semua Program</option>
+                            @foreach ($skillinPrograms as $program)
+                                <option value="{{ $program->id }}" @selected($selectedSkillinProgram === (string) $program->id)>
+                                    {{ $program->name }}
+                                </option>
+                            @endforeach
+                        </select>
                     @endif
                     <label for="participants-per-page">Baris:</label>
                     <select id="participants-per-page" name="per_page">
@@ -73,21 +89,28 @@
             </div>
 
             <div data-participant-table>
-                <x-admin.participant-table :participants="$participants" :is-course-view="$isCourseView" />
+                <x-admin.participant-table
+                    :participants="$participants"
+                    :is-course-view="$isCourseView"
+                    :show-program="$selectedTypeCode === 'SKILLIN'"
+                    :selected-skillin-program="$selectedSkillinProgram"
+                />
             </div>
 
             <div data-participant-footer>
                 @include('participants.partials.pagination', ['participants' => $participants])
             </div>
         </x-admin.panel>
-        <x-admin.participant-create-modal
-            :is-course-view="$isCourseView"
-            :selected-type="$selectedType"
-            :selected-certificate-type-name="$selectedCertificateTypeName"
-        />
-        <x-admin.participant-edit-modal
-            :edit-participant="$editParticipant"
-            :selected-type="$selectedType"
-        />
+        @if ($selectedTypeCode !== 'SKILLIN')
+            <x-admin.participant-create-modal
+                :is-course-view="$isCourseView"
+                :selected-type="$selectedType"
+                :selected-certificate-type-name="$selectedCertificateTypeName"
+            />
+            <x-admin.participant-edit-modal
+                :edit-participant="$editParticipant"
+                :selected-type="$selectedType"
+            />
+        @endif
     </div>
 </x-admin.layout>

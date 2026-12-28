@@ -620,6 +620,29 @@ const participantModal = document.querySelector('[data-participant-modal]');
 const openParticipantModalButton = document.querySelector('[data-open-participant-modal]');
 const editParticipantModal = document.querySelector('[data-edit-participant-modal]');
 
+document.addEventListener('click', (event) => {
+    if (!(event.target instanceof Element)) {
+        return;
+    }
+
+    const openButton = event.target.closest('[data-open-skillin-certificate-dialog]');
+    if (openButton instanceof HTMLButtonElement) {
+        const dialog = openButton.closest('[data-skillin-certificate-actions]')
+            ?.querySelector('[data-skillin-certificate-dialog]');
+        if (dialog instanceof HTMLDialogElement) {
+            dialog.showModal();
+            dialog.querySelector('[data-close-skillin-certificate-dialog]')?.focus();
+        }
+
+        return;
+    }
+
+    const closeButton = event.target.closest('[data-close-skillin-certificate-dialog]');
+    if (closeButton instanceof HTMLButtonElement) {
+        closeButton.closest('[data-skillin-certificate-dialog]')?.close();
+    }
+});
+
 if (participantModal instanceof HTMLDialogElement) {
     if (openParticipantModalButton instanceof HTMLButtonElement) {
         openParticipantModalButton.addEventListener('click', () => {
@@ -1581,6 +1604,8 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
     const selectAllParticipants = certificateIssuanceForm.querySelector('[data-issuance-select-all]');
     const selectAllParticipantsRow = certificateIssuanceForm.querySelector('[data-issuance-select-all-row]');
     const typeSelect = certificateIssuanceForm.querySelector('[data-issuance-type]');
+    const skillinProgramFilterContainer = certificateIssuanceForm.querySelector('[data-skillin-program-filter-container]');
+    const skillinProgramFilter = certificateIssuanceForm.querySelector('[data-skillin-program-filter]');
     const templateId = certificateIssuanceForm.querySelector('[data-issuance-template-id]');
     const templateUsed = certificateIssuanceForm.querySelector('[data-issuance-template-used]');
     const templateBadge = certificateIssuanceForm.querySelector('[data-issuance-template-badge]');
@@ -1844,7 +1869,18 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         const selectedType = typeSelect.selectedOptions[0];
         const courseParticipantsOnly = selectedType instanceof HTMLOptionElement
             && selectedType.dataset.courseParticipants === 'true';
+        const skillinParticipantsOnly = selectedType instanceof HTMLOptionElement
+            && selectedType.dataset.typeCode === 'SKILLIN';
+        const selectedSkillinProgramId = skillinProgramFilter instanceof HTMLSelectElement
+            ? skillinProgramFilter.value
+            : '';
         participantsList.disabled = !typeId;
+        if (skillinProgramFilterContainer instanceof HTMLElement) {
+            skillinProgramFilterContainer.hidden = !skillinParticipantsOnly;
+        }
+        if (skillinProgramFilter instanceof HTMLSelectElement) {
+            skillinProgramFilter.disabled = !skillinParticipantsOnly;
+        }
         if (participantHint instanceof HTMLElement) {
             participantHint.hidden = Boolean(typeId);
         }
@@ -1870,9 +1906,15 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             const checkbox = row.querySelector('input[type="checkbox"]');
             const issuedTypes = (row.dataset.issuedTypes ?? '').split(',').filter(Boolean);
             const isCourseParticipant = row.dataset.courseParticipant === 'true';
+            const isSkillinParticipant = row.dataset.skillinParticipant === 'true';
+            const skillinProgramIds = (row.dataset.skillinProgramIds ?? '').split(',').filter(Boolean);
             const eligible = Boolean(typeId)
                 && !issuedTypes.includes(typeId)
-                && (!courseParticipantsOnly || isCourseParticipant);
+                && (!courseParticipantsOnly || isCourseParticipant)
+                && (!skillinParticipantsOnly || (
+                    isSkillinParticipant
+                    && (!selectedSkillinProgramId || skillinProgramIds.includes(selectedSkillinProgramId))
+                ));
             if (!eligible && checkbox instanceof HTMLInputElement) {
                 checkbox.checked = false;
                 checkbox.required = false;
@@ -2468,6 +2510,9 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
         updateTypeFields();
         syncCourseNameFromLevel();
         updatePreview();
+    }
+    if (skillinProgramFilter instanceof HTMLSelectElement) {
+        skillinProgramFilter.addEventListener('change', updateParticipants);
     }
 
     [

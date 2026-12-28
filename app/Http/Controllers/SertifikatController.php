@@ -6,6 +6,7 @@ use App\Jobs\GenerateCertificatePdf;
 use App\Models\JenisSertifikat;
 use App\Models\Peserta;
 use App\Models\Sertifikat;
+use App\Models\SkillinProgram;
 use App\Models\TemplateSertifikat;
 use App\Services\CertificateZipService;
 use App\Services\CourseAssessmentCatalog;
@@ -33,13 +34,17 @@ class SertifikatController extends Controller
     ): View {
         $peserta = Peserta::query()
             ->withCount('sertifikat')
-            ->with(['sertifikat:id_sertifikat,id_peserta,id_jenis,status'])
+            ->with([
+                'sertifikat:id_sertifikat,id_peserta,id_jenis,status',
+                'skillinPrograms:id,name',
+            ])
             ->orderByRaw('CASE WHEN terdaftar_kursus = 1 OR (id_eksternal IS NULL AND nis IS NOT NULL) THEN 0 ELSE 1 END')
             ->orderByRaw('COALESCE(sumber_diubah_pada, dibuat_pada) DESC')
             ->orderByDesc('id_peserta')
             ->get([
                 'id_peserta',
                 'id_eksternal',
+                'lms_skillin_user_id',
                 'nis',
                 'nama',
                 'terdaftar_kursus',
@@ -57,6 +62,10 @@ class SertifikatController extends Controller
                 ->orderByDesc('id_template')])
             ->orderBy('nama_jenis')
             ->get(['id_jenis', 'kode', 'nama_jenis']);
+        $skillinPrograms = SkillinProgram::query()
+                ->whereHas('peserta')
+                ->orderBy('name')
+                ->get(['id', 'name']);
         $issuanceFieldsByType = $jenisSertifikat->mapWithKeys(
             fn (JenisSertifikat $jenis) => [$jenis->kode => $this->issuanceFieldsFor($jenis)],
         )->all();
@@ -122,6 +131,7 @@ class SertifikatController extends Controller
         return view('certificates.issue', compact(
             'peserta',
             'jenisSertifikat',
+            'skillinPrograms',
             'issuanceFieldsByType',
             'courseTrainers',
             'courseTrainerLookupError',

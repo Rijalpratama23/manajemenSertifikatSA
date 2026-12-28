@@ -58,4 +58,9 @@ return [
         'webhook_timestamp_tolerance' => (int) env('SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE', 300),
     ],
 
+    'lms_skillin' => [
+        'base_url' => env('LMS_SKILLIN_API_BASE_URL'),
+        'api_token' => env('LMS_SKILLIN_API_TOKEN'),
+    ],
+
 ];

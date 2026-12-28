@@ -63,7 +63,7 @@ Setiap jenis memiliki kode singkat (dipakai pada nomor sertifikat) dan template 
 | Kode | Fitur                                                                                                                                                                   | Pengguna            | Status                                  |
 | ---- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------- |
 | F-01 | Login dan logout admin                                                                                                                                                  | Admin               | Tersedia, perlu disesuaikan dengan F-15 |
-| F-02 | Kelola data peserta; peserta kursus diterima dari Subot, jenis lain dengan input manual atau impor Excel  | Admin               | Tersedia, integrasi Kursus menunggu validasi staging |
+| F-02 | Kelola data peserta; Kursus diterima dari Subot, Pelatihan Skillin dari LMS Skillin, jenis lain melalui input atau impor Excel | Admin | Tersedia, integrasi Kursus menunggu validasi staging |
 | F-03 | Kelola jenis sertifikat                                                                                                                                                 | Admin               | Tersedia                                |
 | F-04 | Kelola template sertifikat per jenis                                                                                                                                    | Admin               | Tersedia                                |
 | F-05 | Terbitkan sertifikat (pilih peserta, jenis, periode; isi nilai, predikat, durasi)                                                                                       | Admin               | Tersedia                                |
@@ -261,6 +261,23 @@ SUBOT_WEBHOOK_TIMESTAMP_TOLERANCE=300
 `SUBOT_SSO_REDIRECT_URI` harus sama persis dengan redirect URI yang didaftarkan pada client SSO Subot. Jangan memakai secret SSO sebagai secret API Client Credentials.
 
 Untuk sertifikat Kursus, daftar kriteria berdasarkan level diatur pada `config/course-assessments.php`. Level yang belum dipetakan tidak dapat diterbitkan sebagai sertifikat Kursus. Tanggal tanda tangan diisi terpisah dari tanggal penerbitan dan dicetak pada halaman depan. Daftar trainer aktif yang memiliki tanda tangan JPG/PNG terbaca diambil melalui API sertifikat terautentikasi Manajemen Subot menggunakan `SUBOT_API_BASE_URL` dan `SUBOT_API_TOKEN`. Tanda tangan diambil saat penerbitan dan disalin ke penyimpanan privat aplikasi sertifikat sebagai snapshot; trainer yang tanda tangannya tidak dapat diakses tidak ditampilkan dan tidak dapat digunakan untuk menerbitkan sertifikat.
+
+### Integrasi peserta bersertifikat LMS Skillin
+
+LMS Skillin menyediakan daftar program yang memiliki sertifikat terbit dan daftar penerima sertifikatnya. Aplikasi ini menyimpan salinan data peserta dan program agar admin dapat memfilter peserta `SKILLIN` berdasarkan program.
+
+Atur URL dasar LMS dan bearer token yang sama dengan `CERTIFICATE_MANAGEMENT_API_TOKEN` di LMS:
+
+```
+LMS_SKILLIN_API_BASE_URL=https://lms.example.test
+LMS_SKILLIN_API_TOKEN=
+```
+
+Jalankan `php artisan config:clear` setelah mengubah `.env`, lalu `php artisan migrate` dan `php artisan db:seed --class=JenisSertifikatSeeder` pada aplikasi yang sudah berjalan. Sinkronkan data pertama kali dengan `php artisan skillin:sync-certified-participants`. Sinkronisasi terjadwal berjalan setiap jam melalui Laravel Scheduler setelah `php artisan schedule:work` atau cron scheduler dikonfigurasi.
+
+Di menu **Data Peserta → Pelatihan Skillin**, gunakan filter **Program**. Hanya peserta dengan sertifikat yang sudah tercatat di LMS yang diimpor; sinkronisasi tidak mengambil peserta yang hanya terdaftar atau sekadar memenuhi syarat kelulusan.
+
+Kolom **Aksi** menyediakan pratinjau PDF di tab baru dan unduhan PDF. Jika **Semua Program** dipilih dan peserta memiliki beberapa sertifikat, admin memilih program/sertifikat dari dialog terlebih dahulu. PDF diminta dari endpoint LMS oleh backend saat dibutuhkan; token dan lokasi file tidak dikirim ke browser dan file PDF tidak disalin ke database aplikasi ini.
 
 Pemetaan identitas lokal hanya dibuat oleh operator setelah issuer, subject, dan akun admin diverifikasi:
 

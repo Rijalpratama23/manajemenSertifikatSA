@@ -185,6 +185,7 @@
                             />
                             <x-admin.certificate-issuance.participant-step
                                 :peserta="$peserta"
+                                :skillin-programs="$skillinPrograms"
                                 :reissue-certificate="$reissueCertificate"
                             />
                             <x-admin.certificate-issuance.details-step

@@ -37,6 +37,14 @@ Route::middleware('auth')->group(function () {
     Route::get('/dashboard', DashboardController::class)->name('dashboard');
     Route::post('/peserta/import', [PesertaController::class, 'import'])->name('participants.import');
     Route::get('/peserta/template', [PesertaController::class, 'downloadTemplate'])->name('participants.template.download');
+    Route::get('/peserta/{peserta}/skillin-sertifikat/{certificate}/pdf', [
+        \App\Http\Controllers\SkillinCertificateDocumentController::class,
+        'view',
+    ])->whereNumber('peserta')->whereNumber('certificate')->name('participants.skillin-certificates.view');
+    Route::get('/peserta/{peserta}/skillin-sertifikat/{certificate}/unduh', [
+        \App\Http\Controllers\SkillinCertificateDocumentController::class,
+        'download',
+    ])->whereNumber('peserta')->whereNumber('certificate')->name('participants.skillin-certificates.download');
     Route::resource('/peserta', PesertaController::class)->names([
         'index' => 'participants.index',
         'create' => 'participants.create',
