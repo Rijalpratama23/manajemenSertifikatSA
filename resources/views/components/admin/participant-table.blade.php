@@ -47,7 +47,13 @@
             @empty
                 <tr>
                     <td class="participant-empty" colspan="{{ $showProgram ? 7 : 6 }}">
-                        {{ request('search') ? 'Tidak ada peserta yang cocok dengan pencarian.' : 'Belum ada data peserta.' }}
+                        @if (request('search'))
+                            Tidak ada peserta yang cocok dengan pencarian.
+                        @elseif ($showProgram && $selectedSkillinProgram !== '')
+                            Belum ada peserta yang memiliki sertifikat pada program ini.
+                        @else
+                            Belum ada data peserta.
+                        @endif
                     </td>
                 </tr>
             @endforelse

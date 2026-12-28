@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\JenisSertifikat;
 use App\Models\Peserta;
+use App\Models\SkillinProgram;
 use App\Services\SkillinCertificateSyncService;
 use Database\Seeders\JenisSertifikatSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -22,6 +23,11 @@ class SkillinCertificateSyncTest extends TestCase
             'services.lms_skillin.base_url' => 'https://lms.example.test',
             'services.lms_skillin.api_token' => 'test-skillin-api-token',
         ]);
+        SkillinProgram::query()->create([
+            'external_program_id' => 700,
+            'name' => 'Program Tanpa Template',
+            'has_template' => true,
+        ]);
 
         Http::fake(function (Request $request) {
             $path = parse_url($request->url(), PHP_URL_PATH);
@@ -31,6 +37,7 @@ class SkillinCertificateSyncTest extends TestCase
                     'data' => [
                         ['program_id' => 701, 'program_name' => 'Pelatihan Pertama'],
                         ['program_id' => 702, 'program_name' => 'Pelatihan Kedua'],
+                        ['program_id' => 703, 'program_name' => 'Pelatihan Tanpa Peserta Bersertifikat'],
                     ],
                 ]);
             }
@@ -71,14 +78,22 @@ class SkillinCertificateSyncTest extends TestCase
         $secondSummary = $sync->syncAll();
 
         $this->assertSame([
-            'programs' => 2,
+            'programs' => 3,
             'certificates' => 2,
             'participants' => 1,
         ], $firstSummary);
         $this->assertSame($firstSummary, $secondSummary);
-        $this->assertDatabaseCount('skillin_programs', 2);
+        $this->assertDatabaseCount('skillin_programs', 4);
+        $this->assertDatabaseHas('skillin_programs', [
+            'external_program_id' => 700,
+            'has_template' => false,
+        ]);
         $this->assertDatabaseCount('skillin_certificates', 2);
         $this->assertDatabaseCount('peserta', 1);
+        $this->assertDatabaseHas('skillin_programs', [
+            'external_program_id' => 703,
+            'has_template' => true,
+        ]);
         $this->assertDatabaseHas('peserta', [
             'lms_skillin_user_id' => 55,
             'sumber' => 'skillin',

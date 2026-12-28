@@ -52,7 +52,7 @@ class PesertaController extends Controller
             : null;
         $selectedSkillinProgram = (string) ($validated['program'] ?? '');
         $skillinPrograms = $selectedTypeCode === 'SKILLIN'
-            ? SkillinProgram::query()->whereHas('peserta')->orderBy('name')->get(['id', 'name'])
+            ? SkillinProgram::query()->where('has_template', true)->orderBy('name')->get(['id', 'name'])
             : collect();
 
         if (in_array($selectedTypeCode, ['KURSUS', '34'], true)) {

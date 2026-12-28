@@ -24,10 +24,17 @@ class SkillinParticipantFilterTest extends TestCase
         $firstProgram = SkillinProgram::query()->create([
             'external_program_id' => 701,
             'name' => 'Pelatihan Pertama',
+            'has_template' => true,
         ]);
         $secondProgram = SkillinProgram::query()->create([
             'external_program_id' => 702,
             'name' => 'Pelatihan Kedua',
+            'has_template' => true,
+        ]);
+        $emptyProgram = SkillinProgram::query()->create([
+            'external_program_id' => 703,
+            'name' => 'Pelatihan Tanpa Peserta Bersertifikat',
+            'has_template' => true,
         ]);
         $firstParticipant = $this->createCertifiedParticipant(55, 'Peserta Pertama', $skillinType, $firstProgram, 21);
         $this->createCertifiedParticipant(56, 'Peserta Kedua', $skillinType, $secondProgram, 22);
@@ -52,6 +59,16 @@ class SkillinParticipantFilterTest extends TestCase
             ->assertViewHas('participants', fn ($participants) => $participants->total() === 1
                 && $participants->first()->is($firstParticipant)
             );
+
+        $this->actingAs($admin)
+            ->get(route('participants.index', [
+                'jenis' => $skillinType->id_jenis,
+                'program' => $emptyProgram->id,
+            ]))
+            ->assertOk()
+            ->assertSee('Pelatihan Tanpa Peserta Bersertifikat')
+            ->assertSee('Belum ada peserta yang memiliki sertifikat pada program ini.')
+            ->assertViewHas('participants', fn ($participants) => $participants->total() === 0);
 
         TemplateSertifikat::query()->create([
             'id_jenis' => $skillinType->id_jenis,
@@ -78,10 +95,12 @@ class SkillinParticipantFilterTest extends TestCase
         $firstProgram = SkillinProgram::query()->create([
             'external_program_id' => 701,
             'name' => 'Pelatihan Pertama',
+            'has_template' => true,
         ]);
         $secondProgram = SkillinProgram::query()->create([
             'external_program_id' => 702,
             'name' => 'Pelatihan Kedua',
+            'has_template' => true,
         ]);
         $participant = $this->createCertifiedParticipant(55, 'Peserta Pertama', $skillinType, $firstProgram, 21);
         SkillinCertificate::query()->create([

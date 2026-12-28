@@ -13,6 +13,7 @@ class SkillinProgram extends Model
     protected $fillable = [
         'external_program_id',
         'name',
+        'has_template',
         'synced_at',
     ];
 
@@ -20,6 +21,7 @@ class SkillinProgram extends Model
     {
         return [
             'external_program_id' => 'integer',
+            'has_template' => 'boolean',
             'synced_at' => 'datetime',
         ];
     }

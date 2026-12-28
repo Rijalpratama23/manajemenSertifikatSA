@@ -32,17 +32,6 @@ class SkillinCertificateSyncService
             throw new RuntimeException('LMS Skillin API returned an invalid programs response.');
         }
 
-        foreach ($programBody['data'] as $program) {
-            $validated = $this->validateProgram($program);
-            SkillinProgram::query()->updateOrCreate(
-                ['external_program_id' => $validated['program_id']],
-                [
-                    'name' => $validated['program_name'],
-                    'synced_at' => now(),
-                ],
-            );
-        }
-
         $certificateType = JenisSertifikat::query()
             ->where('kode', 'SKILLIN')
             ->where('aktif', true)
@@ -50,6 +39,25 @@ class SkillinCertificateSyncService
         if (! $certificateType) {
             throw new RuntimeException('Jenis sertifikat aktif dengan kode SKILLIN belum tersedia.');
         }
+
+        $programs = array_map(
+            fn (mixed $program): array => $this->validateProgram($program),
+            $programBody['data'],
+        );
+        DB::transaction(function () use ($programs): void {
+            SkillinProgram::query()->update(['has_template' => false]);
+
+            foreach ($programs as $program) {
+                SkillinProgram::query()->updateOrCreate(
+                    ['external_program_id' => $program['program_id']],
+                    [
+                        'name' => $program['program_name'],
+                        'has_template' => true,
+                        'synced_at' => now(),
+                    ],
+                );
+            }
+        });
 
         $cursor = null;
         $seenCursors = [];
@@ -99,7 +107,7 @@ class SkillinCertificateSyncService
         } while ($cursor !== null);
 
         return [
-            'programs' => count($programBody['data']),
+            'programs' => count($programs),
             'certificates' => $certificateCount,
             'participants' => count($participantIds),
         ];
@@ -137,13 +145,15 @@ class SkillinCertificateSyncService
     private function syncCertificateRecord(array $record, int $certificateTypeId): void
     {
         DB::transaction(function () use ($record, $certificateTypeId): void {
-            $program = SkillinProgram::query()->updateOrCreate(
-                ['external_program_id' => $record['program_id']],
-                [
-                    'name' => $record['program_name'],
-                    'synced_at' => now(),
-                ],
-            );
+            $program = SkillinProgram::query()->firstOrNew([
+                'external_program_id' => $record['program_id'],
+            ]);
+            $program->name = $record['program_name'];
+            $program->synced_at = now();
+            if (! $program->exists) {
+                $program->has_template = false;
+            }
+            $program->save();
 
             $participant = Peserta::query()->updateOrCreate(
                 ['lms_skillin_user_id' => $record['student_id']],
