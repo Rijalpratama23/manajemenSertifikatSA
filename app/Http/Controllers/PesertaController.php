@@ -240,6 +240,12 @@ class PesertaController extends Controller
                         fn ($programQuery) => $programQuery->where('skillin_programs.id', $selectedSkillinProgram),
                     ),
                 ))
+                ->when($selectedTypeCode === 'SKILLIN', fn ($query) => $query
+                    ->withMax('skillinCertificates as latest_skillin_issued_at', 'issued_at')
+                    ->withMax('skillinCertificates as latest_skillin_synced_at', 'created_at'))
+                ->when($selectedTypeCode === 'SKILLIN', fn ($query) => $query
+                    ->orderBy('latest_skillin_issued_at', $sort === 'oldest' ? 'asc' : 'desc')
+                    ->orderBy('latest_skillin_synced_at', $sort === 'oldest' ? 'asc' : 'desc'))
                 ->orderBy('dibuat_pada', $sort === 'oldest' ? 'asc' : 'desc')
                 ->orderBy('id_peserta', $sort === 'oldest' ? 'asc' : 'desc')
                 ->paginate($perPage)

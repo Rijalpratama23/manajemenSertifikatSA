@@ -61,6 +61,8 @@ return [
     'lms_skillin' => [
         'base_url' => env('LMS_SKILLIN_API_BASE_URL'),
         'api_token' => env('LMS_SKILLIN_API_TOKEN'),
+        'webhook_secret' => env('LMS_SKILLIN_WEBHOOK_SECRET'),
+        'webhook_timestamp_tolerance' => (int) env('LMS_SKILLIN_WEBHOOK_TIMESTAMP_TOLERANCE', 300),
     ],
 
 ];

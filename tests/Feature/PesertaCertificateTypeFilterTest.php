@@ -152,6 +152,48 @@ class PesertaCertificateTypeFilterTest extends TestCase
         Schema::dropIfExists('kursus');
     }
 
+    public function test_course_type_linked_participant_is_marked_eligible_for_issuance(): void
+    {
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-linked-issuance-test',
+            'password_hash' => 'password',
+        ]);
+        $courseType = $this->createCertificateType('KURSUS', 'Kursus');
+        $this->createTemplate($courseType);
+        $participant = Peserta::query()->create([
+            'id_eksternal' => '45dd6728-3102-43b6-bc37-88c59330534d',
+            'sumber' => 'subot',
+            'nama' => 'Peserta Terhubung Kursus',
+            'terdaftar_kursus' => false,
+        ]);
+        $participant->jenisSertifikat()->attach($courseType->id_jenis);
+        Sertifikat::query()->create([
+            'nomor_sertifikat' => 'KURSUS/2026/0101',
+            'token_publik' => str_repeat('c', 64),
+            'kode_verifikasi' => 'ABCDEF010101',
+            'id_peserta' => $participant->id_peserta,
+            'id_jenis' => $courseType->id_jenis,
+            'id_admin' => $admin->id_admin,
+            'id_template' => $courseType->template()->firstOrFail()->id_template,
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-10-31',
+            'tanggal_terbit' => '2026-11-01',
+            'status' => Sertifikat::STATUS_AKTIF,
+            'data_pendukung' => [
+                'nama_kursus' => 'Robotika',
+                'level' => 'Basic 3',
+            ],
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('certificate-issues.create'))
+            ->assertOk()
+            ->assertSee('Peserta Terhubung Kursus')
+            ->assertSee('data-course-participant="true"', false)
+            ->assertSee('data-issued-types="'.$courseType->id_jenis.'"', false);
+    }
+
     public function test_course_participants_sync_to_the_certificate_issuance_list(): void
     {
         Schema::create('kursus', function (Blueprint $table) {

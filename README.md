@@ -271,9 +271,13 @@ Atur URL dasar LMS dan bearer token yang sama dengan `CERTIFICATE_MANAGEMENT_API
 ```
 LMS_SKILLIN_API_BASE_URL=https://lms.example.test
 LMS_SKILLIN_API_TOKEN=
+LMS_SKILLIN_WEBHOOK_SECRET=
+LMS_SKILLIN_WEBHOOK_TIMESTAMP_TOLERANCE=300
 ```
 
-Jalankan `php artisan config:clear` setelah mengubah `.env`, lalu `php artisan migrate` dan `php artisan db:seed --class=JenisSertifikatSeeder` pada aplikasi yang sudah berjalan. Sinkronkan data pertama kali dengan `php artisan skillin:sync-certified-participants`. Sinkronisasi terjadwal berjalan setiap jam melalui Laravel Scheduler setelah `php artisan schedule:work` atau cron scheduler dikonfigurasi.
+Set nilai `LMS_SKILLIN_WEBHOOK_SECRET` sama dengan `CERTIFICATE_MANAGEMENT_WEBHOOK_SECRET` pada LMS; gunakan secret acak yang panjang dan berbeda antar environment. Endpoint penerima adalah `POST /api/integrations/skillin/certificates`. Pengirim menandatangani timestamp dan raw body dengan HMAC-SHA256; timestamp lebih lama dari toleransi ditolak. Event UUID dideduplikasi agar pengiriman ulang tidak membuat data ganda.
+
+Jalankan `php artisan config:clear` setelah mengubah `.env`, lalu `php artisan migrate` dan `php artisan db:seed --class=JenisSertifikatSeeder` pada aplikasi yang sudah berjalan. Sinkronkan data pertama kali dengan `php artisan skillin:sync-certified-participants`. Setelah itu sertifikat baru dikirim ke endpoint webhook segera setelah diterbitkan. Sinkronisasi terjadwal tetap berjalan setiap jam sebagai cadangan melalui Laravel Scheduler setelah `php artisan schedule:work` atau cron scheduler dikonfigurasi.
 
 Di menu **Data Peserta → Pelatihan Skillin**, gunakan filter **Program**. Hanya peserta dengan sertifikat yang sudah tercatat di LMS yang diimpor; sinkronisasi tidak mengambil peserta yang hanya terdaftar atau sekadar memenuhi syarat kelulusan.
 

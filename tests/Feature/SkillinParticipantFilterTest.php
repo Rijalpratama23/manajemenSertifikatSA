@@ -17,6 +17,41 @@ class SkillinParticipantFilterTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_skillin_participant_list_places_the_most_recently_issued_certificate_first(): void
+    {
+        $this->seed(JenisSertifikatSeeder::class);
+        $skillinType = JenisSertifikat::query()->where('kode', 'SKILLIN')->firstOrFail();
+        $program = SkillinProgram::query()->create([
+            'external_program_id' => 701,
+            'name' => 'Pelatihan Pertama',
+            'has_template' => true,
+        ]);
+        $olderParticipant = $this->createCertifiedParticipant(55, 'Peserta Lebih Lama', $skillinType, $program, 21);
+        $newerParticipant = $this->createCertifiedParticipant(56, 'Peserta Terbaru', $skillinType, $program, 22);
+        SkillinCertificate::query()
+            ->where('external_certificate_id', 21)
+            ->update(['issued_at' => '2026-12-01', 'created_at' => '2026-12-01 09:00:00']);
+        SkillinCertificate::query()
+            ->where('external_certificate_id', 22)
+            ->update(['issued_at' => '2026-12-02', 'created_at' => '2026-12-02 09:00:00']);
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Skillin Ordering Test',
+            'username' => 'admin-skillin-ordering-test',
+            'password_hash' => 'password',
+        ]);
+
+        $this->actingAs($admin)
+            ->get(route('participants.index', [
+                'jenis' => $skillinType->id_jenis,
+                'program' => $program->id,
+            ]))
+            ->assertOk()
+            ->assertViewHas('participants', fn ($participants) => $participants->getCollection()
+                ->pluck('id_peserta')
+                ->all() === [$newerParticipant->id_peserta, $olderParticipant->id_peserta]
+            );
+    }
+
     public function test_admin_can_filter_skillin_participants_by_lms_program_and_issue_page_exposes_program_filter(): void
     {
         $this->seed(JenisSertifikatSeeder::class);
@@ -51,6 +86,7 @@ class SkillinParticipantFilterTest extends TestCase
             ]))
             ->assertOk()
             ->assertSee('Program LMS')
+            ->assertSee('data-skillin-live-refresh', false)
             ->assertSee('Pelatihan Pertama')
             ->assertSee('Lihat')
             ->assertSee('Unduh PDF')

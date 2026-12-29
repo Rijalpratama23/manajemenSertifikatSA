@@ -88,7 +88,10 @@
                 </form>
             </div>
 
-            <div data-participant-table>
+            <div
+                data-participant-table
+                @if ($selectedTypeCode === 'SKILLIN') data-skillin-live-refresh @endif
+            >
                 <x-admin.participant-table
                     :participants="$participants"
                     :is-course-view="$isCourseView"

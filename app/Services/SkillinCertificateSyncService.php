@@ -113,6 +113,61 @@ class SkillinCertificateSyncService
         ];
     }
 
+    public function receiveCertificateWebhook(array $payload): bool
+    {
+        return DB::transaction(function () use ($payload): bool {
+            $inserted = DB::table('skillin_certificate_webhook_events')->insertOrIgnore([
+                'event_id' => $payload['event_id'],
+                'event_type' => $payload['event'],
+                'received_at' => now(),
+            ]);
+
+            if ($inserted === 0) {
+                return false;
+            }
+
+            $record = $this->validateCertificateRecord($payload['data']);
+            $certificateType = JenisSertifikat::query()
+                ->where('kode', 'SKILLIN')
+                ->where('aktif', true)
+                ->first(['id_jenis']);
+            if (! $certificateType) {
+                throw new RuntimeException('Jenis sertifikat aktif dengan kode SKILLIN belum tersedia.');
+            }
+
+            $program = SkillinProgram::query()->firstOrNew([
+                'external_program_id' => $record['program_id'],
+            ]);
+            $program->name = $record['program_name'];
+            $program->has_template = true;
+            $program->synced_at = now();
+            $program->save();
+
+            $participant = Peserta::query()->updateOrCreate(
+                ['lms_skillin_user_id' => $record['student_id']],
+                [
+                    'sumber' => 'skillin',
+                    'status_sumber' => 'certificate_issued',
+                    'nama' => $record['student_name'],
+                    'email' => $record['email'],
+                    'disinkronkan_pada' => now(),
+                ],
+            );
+            $participant->jenisSertifikat()->syncWithoutDetaching([(int) $certificateType->id_jenis]);
+
+            SkillinCertificate::query()->updateOrCreate(
+                ['external_certificate_id' => $record['certificate_id']],
+                [
+                    'id_peserta' => $participant->getKey(),
+                    'skillin_program_id' => $program->getKey(),
+                    'issued_at' => $record['issued_at'],
+                ],
+            );
+
+            return true;
+        }, attempts: 3);
+    }
+
     private function validateProgram(mixed $program): array
     {
         if (! is_array($program)) {

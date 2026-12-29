@@ -284,6 +284,14 @@ const setupAjaxSearch = (selectors, failureMessage) => {
         }
         refreshResults(url, false);
     });
+
+    if (selectors.autoRefresh && document.querySelector(selectors.autoRefresh)) {
+        window.setInterval(() => {
+            if (document.visibilityState === 'visible' && table.getAttribute('aria-busy') !== 'true') {
+                refreshResults(new URL(window.location.href), false);
+            }
+        }, selectors.autoRefreshInterval ?? 15000);
+    }
 };
 
 setupAjaxSearch({
@@ -307,6 +315,8 @@ setupAjaxSearch({
     footer: '[data-participant-footer]',
     optionsForm: '[data-participant-filter-form]',
     summary: '.participants-panel .panel-heading p',
+    autoRefresh: '[data-skillin-live-refresh]',
+    autoRefreshInterval: 15000,
 }, 'Pencarian peserta gagal diperbarui. Periksa koneksi lalu coba lagi.');
 
 document.querySelectorAll('[data-participant-nav-dropdown]').forEach((dropdown) => {
@@ -1909,7 +1919,7 @@ if (certificateIssuanceForm instanceof HTMLFormElement) {
             const isSkillinParticipant = row.dataset.skillinParticipant === 'true';
             const skillinProgramIds = (row.dataset.skillinProgramIds ?? '').split(',').filter(Boolean);
             const eligible = Boolean(typeId)
-                && !issuedTypes.includes(typeId)
+                && (courseParticipantsOnly || !issuedTypes.includes(typeId))
                 && (!courseParticipantsOnly || isCourseParticipant)
                 && (!skillinParticipantsOnly || (
                     isSkillinParticipant

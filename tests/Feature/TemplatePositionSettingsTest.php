@@ -64,7 +64,7 @@ class TemplatePositionSettingsTest extends TestCase
             ->assertSee('posisi[direktur][x]', false)
             ->assertSee('Jabatan Direktur')
             ->assertSee('posisi[jabatan_direktur][x]', false)
-            ->assertSee('Japar Sidiq')
+            ->assertSee('Japar Sidik')
             ->assertSee('Area Foto 3 × 4 (Kursus)')
             ->assertSee('posisi[foto][x]', false);
 
@@ -78,7 +78,7 @@ class TemplatePositionSettingsTest extends TestCase
             ->assertSee('posisi[direktur][x]', false)
             ->assertSee('Jabatan Direktur')
             ->assertSee('posisi[jabatan_direktur][x]', false)
-            ->assertSee('Japar Sidiq')
+            ->assertSee('Japar Sidik')
             ->assertSee('Direktur Sukarobot Academy Menyatakan Bahwa :')
             ->assertSee('No : SA/2026/0001')
             ->assertSee('Periode 1 Nov 2026 – 23 Nov 2026')

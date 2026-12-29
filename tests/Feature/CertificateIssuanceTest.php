@@ -366,6 +366,104 @@ class CertificateIssuanceTest extends TestCase
         Queue::assertPushed(GenerateCertificatePdf::class, 1);
     }
 
+    public function test_course_certificate_allows_a_different_course_but_rejects_the_same_course_and_level(): void
+    {
+        $this->useSubotLevels(['Basic 3', 'Basic 2']);
+        Queue::fake();
+        $this->mock(SubotTrainerDirectory::class, function (MockInterface $mock) {
+            $mock->shouldReceive('findForIssuance')
+                ->times(3)
+                ->with(17)
+                ->andReturn((object) ['id' => 17, 'nama' => 'Trainer Test']);
+            $mock->shouldReceive('snapshotSignature')
+                ->times(3)
+                ->andReturn('certificate-trainer-signatures/17-snapshot.png');
+        });
+
+        $admin = Admin::query()->create([
+            'nama' => 'Admin Test',
+            'username' => 'admin-course-repeat-certificate-test',
+            'password_hash' => 'password',
+        ]);
+        $participant = Peserta::query()->create([
+            'nama' => 'Doni Prasetyo',
+            'nis' => '202500123',
+        ]);
+        $type = JenisSertifikat::query()->create([
+            'kode' => '34',
+            'nama_jenis' => 'Kursus',
+            'aktif' => true,
+        ]);
+        $template = TemplateSertifikat::query()->create([
+            'id_jenis' => $type->id_jenis,
+            'nama_template' => 'Template Kursus',
+            'berkas_desain' => 'certificate-templates/course.png',
+            'aktif' => true,
+        ]);
+        Sertifikat::query()->create([
+            'nomor_sertifikat' => 'KURSUS/2026/0001',
+            'token_publik' => str_repeat('d', 64),
+            'kode_verifikasi' => 'ABCDEF000001',
+            'id_peserta' => $participant->id_peserta,
+            'id_jenis' => $type->id_jenis,
+            'id_admin' => $admin->id_admin,
+            'id_template' => $template->id_template,
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-12-22',
+            'tanggal_terbit' => '2026-12-22',
+            'status' => Sertifikat::STATUS_AKTIF,
+            'data_pendukung' => [
+                'nama_kursus' => 'Robotika',
+                'level' => 'Basic 3',
+            ],
+        ]);
+
+        $issuanceData = [
+            'id_peserta' => [$participant->id_peserta],
+            'id_jenis' => $type->id_jenis,
+            'id_template' => $template->id_template,
+            'nomor_sertifikat' => 'KURSUS/2026/0002',
+            'tanggal_terbit' => '2026-12-23',
+            'periode_mulai' => '2026-10-01',
+            'periode_selesai' => '2026-12-23',
+            'trainer_id' => 17,
+            'data_pendukung' => [
+                'nama_kursus' => 'Desain 3D',
+                'tahun_ajaran' => '2026-2027',
+                'prestasi' => 'Baik',
+                'level' => 'Basic 3',
+                'kota_terbit' => 'Sukabumi',
+                'tanggal_ttd' => '2026-12-20',
+            ],
+            'assessment_items' => [
+                ['label' => 'Pemrograman Robotik', 'grade' => 'B'],
+            ],
+        ];
+
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $issuanceData)
+            ->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
+        $this->assertDatabaseCount('sertifikat', 2);
+
+        $sameCourseDifferentLevel = $issuanceData;
+        $sameCourseDifferentLevel['nomor_sertifikat'] = 'KURSUS/2026/0003';
+        $sameCourseDifferentLevel['data_pendukung']['nama_kursus'] = 'Robotika';
+        $sameCourseDifferentLevel['data_pendukung']['level'] = 'Basic 2';
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $sameCourseDifferentLevel)
+            ->assertRedirect(route('certificate-issues.create', ['batch' => 1]));
+        $this->assertDatabaseCount('sertifikat', 3);
+
+        $duplicateData = $sameCourseDifferentLevel;
+        $duplicateData['nomor_sertifikat'] = 'KURSUS/2026/0004';
+        $duplicateData['data_pendukung']['nama_kursus'] = '  robotika ';
+        $duplicateData['data_pendukung']['level'] = 'Basic 2';
+        $this->actingAs($admin)
+            ->post(route('certificate-issues.store'), $duplicateData)
+            ->assertSessionHasErrors('id_peserta');
+        $this->assertDatabaseCount('sertifikat', 3);
+    }
+
     public function test_course_certificate_pdf_contains_front_and_assessment_pages(): void
     {
         Storage::fake('local');
@@ -483,7 +581,7 @@ class CertificateIssuanceTest extends TestCase
         $this->assertStringContainsString('<strong>Desain Grafis Advance</strong>', $html);
         $this->assertStringContainsString('class="director-name"', $html);
         $this->assertStringContainsString('text-decoration: underline;', $html);
-        $this->assertStringContainsString('>Japar Sidiq</div>', $html);
+        $this->assertStringContainsString('>Japar Sidik</div>', $html);
         $this->assertStringContainsString('top: 176.40mm; left: 148.50mm;', $html);
         $this->assertStringContainsString('Direktur Sukarobot Academy Menyatakan Bahwa :', $html);
         $this->assertStringContainsString('class="director-title"', $html);

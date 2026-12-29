@@ -56,7 +56,7 @@
             <label
                 class="certificate-issuance-participant"
                 data-issuance-participant-row
-                data-course-participant="{{ $item->terdaftar_kursus || (! $item->id_eksternal && $item->nis) ? 'true' : 'false' }}"
+                data-course-participant="{{ $item->terdaftar_kursus || (! $item->id_eksternal && $item->nis) || $item->jenisSertifikat->contains(fn ($type) => in_array($type->kode, ['KURSUS', '34'], true)) ? 'true' : 'false' }}"
                 data-skillin-participant="{{ $item->lms_skillin_user_id ? 'true' : 'false' }}"
                 data-skillin-program-ids="{{ $item->skillinPrograms->pluck('id')->implode(',') }}"
                 data-issued-types="{{ $item->sertifikat->where('status', \App\Models\Sertifikat::STATUS_AKTIF)->pluck('id_jenis')->implode(',') }}"

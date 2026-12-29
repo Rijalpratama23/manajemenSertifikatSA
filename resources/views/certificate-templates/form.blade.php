@@ -172,7 +172,7 @@
                                         @case('diberikan') Direktur Sukarobot Academy Menyatakan Bahwa : @break
                                         @case('nama') Nama Peserta @break
                                         @case('jabatan_direktur') Direktur Sukarobot Academy @break
-                                        @case('direktur') Japar Sidiq @break
+                                        @case('direktur') Japar Sidik @break
                                         @case('identitas') NIS / Nomor Induk: 202600001 @break
                                         @case('foto') 3 × 4 @break
                                         @case('nomor') No : SA/2026/0001 @break
@@ -237,7 +237,7 @@
                 <span class="preview-sample-given">Direktur Sukarobot Academy Menyatakan Bahwa :</span>
                 <span class="preview-sample-recipient">Nama Peserta</span>
                 <span class="preview-sample-director-title">Direktur Sukarobot Academy</span>
-                <span class="preview-sample-director">Japar Sidiq</span>
+                <span class="preview-sample-director">Japar Sidik</span>
                 <span class="preview-sample-identity">NIS / Nomor Induk: 202600001</span>
                 <span class="preview-sample-photo">3 × 4</span>
                 <span class="preview-sample-description">Telah menyelesaikan program pelatihan dengan baik</span>

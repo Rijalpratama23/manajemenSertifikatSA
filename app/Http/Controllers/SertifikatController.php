@@ -36,6 +36,7 @@ class SertifikatController extends Controller
             ->withCount('sertifikat')
             ->with([
                 'sertifikat:id_sertifikat,id_peserta,id_jenis,status',
+                'jenisSertifikat:id_jenis,kode',
                 'skillinPrograms:id,name',
             ])
             ->orderByRaw('CASE WHEN terdaftar_kursus = 1 OR (id_eksternal IS NULL AND nis IS NOT NULL) THEN 0 ELSE 1 END')
@@ -470,6 +471,7 @@ class SertifikatController extends Controller
             $supportValues,
             $legacyValues,
             $certificateNumbers,
+            $isCourseCertificate,
         ) {
             $jenis = JenisSertifikat::query()
                 ->whereKey($validated['id_jenis'])
@@ -504,14 +506,31 @@ class SertifikatController extends Controller
                 ]);
             }
 
-            $alreadyIssued = Sertifikat::query()
+            $existingCertificates = Sertifikat::query()
                 ->whereIn('id_peserta', $validated['id_peserta'])
                 ->where('id_jenis', $validated['id_jenis'])
-                ->where('status', Sertifikat::STATUS_AKTIF)
-                ->exists();
+                ->where('status', Sertifikat::STATUS_AKTIF);
+            if ($isCourseCertificate) {
+                $alreadyIssued = $existingCertificates
+                    ->get(['id_peserta', 'data_pendukung'])
+                    ->contains(function (Sertifikat $certificate) use ($supportValues): bool {
+                        $existingSupport = $certificate->data_pendukung ?? [];
+                        $existingCourse = $this->normalizeCourseIdentity($existingSupport['nama_kursus'] ?? '');
+                        $existingLevel = $this->normalizeCourseIdentity($existingSupport['level'] ?? '');
+
+                        return $existingCourse !== ''
+                            && $existingLevel !== ''
+                            && $existingCourse === $this->normalizeCourseIdentity($supportValues['nama_kursus'] ?? '')
+                            && $existingLevel === $this->normalizeCourseIdentity($supportValues['level'] ?? '');
+                    });
+            } else {
+                $alreadyIssued = $existingCertificates->exists();
+            }
             if ($alreadyIssued) {
                 throw ValidationException::withMessages([
-                    'id_peserta' => 'Sebagian peserta sudah memiliki sertifikat aktif untuk jenis ini. Periksa kembali pilihan peserta.',
+                    'id_peserta' => $isCourseCertificate
+                        ? 'Sebagian peserta sudah memiliki sertifikat Kursus aktif untuk nama kursus dan level ini.'
+                        : 'Sebagian peserta sudah memiliki sertifikat aktif untuk jenis ini. Periksa kembali pilihan peserta.',
                 ]);
             }
 
@@ -737,5 +756,12 @@ class SertifikatController extends Controller
         } catch (QueryException) {
             return [];
         }
+    }
+
+    private function normalizeCourseIdentity(mixed $value): string
+    {
+        $normalized = preg_replace('/\s+/u', ' ', trim((string) $value));
+
+        return mb_strtolower(trim($normalized ?? ''));
     }
 }

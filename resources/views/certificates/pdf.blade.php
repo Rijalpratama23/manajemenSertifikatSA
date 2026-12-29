@@ -96,7 +96,7 @@
                 <div class="name" style="top: {{ $pdfPosition($position['nama'], 'y') }}; left: {{ $pdfPosition($position['nama'], 'x') }}; width: 160mm; margin-left:-80mm; margin-top:-0.5em; font-size: {{ $position['nama']['size'] }}pt;">{{ $sertifikat->peserta->nama }}</div>
             @endif
             @if ($position['direktur']['visible'] ?? true)
-                <div class="director-name" style="top: {{ $pdfPosition($position['direktur'], 'y') }}; left: {{ $pdfPosition($position['direktur'], 'x') }}; margin-top: -0.5em; font-size: {{ $position['direktur']['size'] }}pt;">Japar Sidiq</div>
+                <div class="director-name" style="top: {{ $pdfPosition($position['direktur'], 'y') }}; left: {{ $pdfPosition($position['direktur'], 'x') }}; margin-top: -0.5em; font-size: {{ $position['direktur']['size'] }}pt;">Japar Sidik</div>
             @endif
             @if ($position['jabatan_direktur']['visible'] ?? true)
                 <div class="director-title" style="top: {{ $pdfPosition($position['jabatan_direktur'], 'y') }}; left: {{ $pdfPosition($position['jabatan_direktur'], 'x') }}; margin-top: -0.5em; font-size: {{ $position['jabatan_direktur']['size'] }}pt;">Direktur Sukarobot Academy</div>
